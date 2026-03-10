@@ -1,0 +1,256 @@
+// DMS - Document Management System
+// Prisma Schema v7
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────
+// USERS
+// ─────────────────────────────────────────────
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  createdProjects       Project[]             @relation("ProjectCreator")
+  createdCustomers      Customer[]            @relation("CustomerCreator")
+  projectMemberships    ProjectMember[]
+  submissions           DrawingSubmission[]
+  externalDocuments     ExternalDocument[]    @relation("ExternalDocUploader")
+  tempSubmitRequests    TemporarySubmission[] @relation("TempSubmitRequester")
+  tempSubmitProcessed   TemporarySubmission[] @relation("TempSubmitProcessor")
+  packagesSubmitted     SubmitPackage[]       @relation("PkgSubmittedBy")
+  packagesRequested     SubmitPackage[]       @relation("PkgRequestedBy")
+  uploadedRequirements  ProjectRequirement[]
+
+  @@map("users")
+}
+
+// ─────────────────────────────────────────────
+// CUSTOMERS
+// ─────────────────────────────────────────────
+model Customer {
+  id           Int      @id @default(autoincrement())
+  name         String
+  contactEmail String?  @map("contact_email")
+  description  String?
+  createdBy    Int      @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  creator  User      @relation("CustomerCreator", fields: [createdBy], references: [id])
+  projects Project[]
+
+  @@map("customers")
+}
+
+// ─────────────────────────────────────────────
+// PROJECTS
+// ─────────────────────────────────────────────
+model Project {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  createdBy   Int      @map("created_by")
+  customerId  Int?     @map("customer_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  projectNumber String? @map("project_number")
+
+  creator           User               @relation("ProjectCreator", fields: [createdBy], references: [id])
+  customer          Customer?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  members           ProjectMember[]
+  submissions       DrawingSubmission[]
+  levels            ProjectLevel[]
+  externalDocuments ExternalDocument[]
+  temporarySubmissions TemporarySubmission[]
+  submitPackages    SubmitPackage[]
+  requirements      ProjectRequirement[]
+
+  @@map("projects")
+}
+
+// ─────────────────────────────────────────────
+// PROJECT MEMBERS
+// ─────────────────────────────────────────────
+model ProjectMember {
+  id         Int        @id @default(autoincrement())
+  projectId  Int        @map("project_id")
+  userId     Int        @map("user_id")
+  role       MemberRole
+  assignedAt DateTime   @default(now()) @map("assigned_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@map("project_members")
+}
+
+enum MemberRole {
+  admin
+  editor
+  viewer
+}
+
+// ─────────────────────────────────────────────
+// PROJECT LEVELS
+// Each entry represents a floor (Level 1, Level 2, …).
+// Admin sets how many Panel and Column drawings are expected per floor.
+// ─────────────────────────────────────────────
+model ProjectLevel {
+  id          Int    @id @default(autoincrement())
+  projectId   Int    @map("project_id")
+  name        String // "Level 1", "Level 2", etc.
+  panelCount  Int    @default(0) @map("panel_count")
+  columnCount Int    @default(0) @map("column_count")
+  order       Int    @default(0)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, name])
+  @@map("project_levels")
+}
+
+// ─────────────────────────────────────────────
+// DRAWING SUBMISSIONS — Internal (immutable log)
+// ─────────────────────────────────────────────
+model DrawingSubmission {
+  id               Int        @id @default(autoincrement())
+  projectId        Int        @map("project_id")
+  drawingName      String     @map("drawing_name")
+  optionType       OptionType @map("option_type")
+  revision         String
+  level            String?    // NULL when optionType = elevation or connection_detail
+  status           DrawStatus
+  filePath         String     @map("file_path")
+  originalFilename String     @map("original_filename")
+  submittedBy      Int        @map("submitted_by")
+  submittedAt      DateTime   @default(now()) @map("submitted_at")
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submitter User    @relation(fields: [submittedBy], references: [id])
+
+  @@unique([projectId, drawingName, revision])
+  @@map("drawing_submissions")
+}
+
+enum OptionType {
+  elevation
+  marking_plan
+  panel
+  column
+  connection_detail
+  beam
+}
+
+enum DrawStatus {
+  IFA
+  IFC
+}
+
+// ─────────────────────────────────────────────
+// EXTERNAL DOCUMENTS
+// (Architecture and Structure partner/client files)
+// ─────────────────────────────────────────────
+model ExternalDocument {
+  id               Int      @id @default(autoincrement())
+  projectId        Int      @map("project_id")
+  category         String   // "architecture" | "structure"
+  subType          String   @map("sub_type") // "footing", "section", "concrete_setout", etc.
+  name             String
+  revision         String?
+  filePath         String   @map("file_path")
+  originalFilename String   @map("original_filename")
+  uploadedBy       Int      @map("uploaded_by")
+  uploadedAt       DateTime @default(now()) @map("uploaded_at")
+
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploader User    @relation("ExternalDocUploader", fields: [uploadedBy], references: [id])
+
+  @@map("external_documents")
+}
+
+// ─────────────────────────────────────────────
+// TEMPORARY SUBMISSIONS (Wait Submit Queue)
+// Files staged by editors, waiting for admin approval
+// ─────────────────────────────────────────────
+model TemporarySubmission {
+  id             Int        @id @default(autoincrement())
+  projectId      Int        @map("project_id")
+  packageName    String     @map("package_name")
+  requestedById  Int        @map("requested_by_id")
+  requestedAt    DateTime   @default(now()) @map("requested_at")
+  status         TempStatus @default(pending)
+  filesJson      Json       @map("files_json")
+  tempFolderPath String     @map("temp_folder_path")
+  processedById  Int?       @map("processed_by_id")
+  processedAt    DateTime?  @map("processed_at")
+
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requestedBy User    @relation("TempSubmitRequester", fields: [requestedById], references: [id])
+  processedBy User?   @relation("TempSubmitProcessor", fields: [processedById], references: [id])
+
+  @@map("temporary_submissions")
+}
+
+enum TempStatus {
+  pending
+  approved
+  rejected
+}
+
+// ─────────────────────────────────────────────
+// SUBMIT PACKAGES (History — persisted in DB)
+// Created after admin submits or rejects a request
+// ─────────────────────────────────────────────
+model SubmitPackage {
+  id             Int       @id @default(autoincrement())
+  projectId      Int       @map("project_id")
+  packageName    String    @map("package_name")
+  status         PkgStatus
+  submittedById  Int       @map("submitted_by_id")
+  requestedById  Int?      @map("requested_by_id")
+  submittedAt    DateTime  @default(now()) @map("submitted_at")
+  filesJson      Json      @map("files_json")
+  submissionIds  Json      @map("submission_ids")
+  zipRelPath     String?   @map("zip_rel_path")
+
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submittedBy User    @relation("PkgSubmittedBy", fields: [submittedById], references: [id])
+  requestedBy User?   @relation("PkgRequestedBy", fields: [requestedById], references: [id])
+
+  @@map("submit_packages")
+}
+
+enum PkgStatus {
+  submitted
+  rejected
+}
+
+// ─────────────────────────────────────────────
+// PROJECT REQUIREMENTS
+// (Files/images attached to a project as requirements)
+// ─────────────────────────────────────────────
+model ProjectRequirement {
+  id               Int      @id @default(autoincrement())
+  projectId        Int      @map("project_id")
+  name             String
+  filePath         String   @map("file_path")
+  originalFilename String   @map("original_filename")
+  uploadedBy       Int      @map("uploaded_by")
+  uploadedAt       DateTime @default(now()) @map("uploaded_at")
+
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploader User    @relation(fields: [uploadedBy], references: [id])
+
+  @@map("project_requirements")
+}
+
