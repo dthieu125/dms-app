@@ -622,7 +622,7 @@ function ExternalTab({ projectId, canEdit }: { projectId: number; canEdit: boole
                       ) : subDocs.length > 0 ? (
                         <div className="border-t border-slate-100">
                           {/* Unified table header */}
-                          <div className="grid grid-cols-[minmax(0,1fr)_52px_60px_minmax(0,160px)_auto] px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wider select-none">
+                          <div className="grid grid-cols-[minmax(0,1fr)_48px_56px_minmax(0,130px)_auto] px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wider select-none">
                             <span>File Name</span>
                             <span className="text-center">Status</span>
                             <span className="text-center">Revision</span>
@@ -633,7 +633,7 @@ function ExternalTab({ projectId, canEdit }: { projectId: number; canEdit: boole
                             const docUrl = fileUrl(projectId, doc.filePath);
                             const docFilename = doc.originalFilename ?? doc.name;
                             return (
-                              <div key={doc.id} className="grid grid-cols-[minmax(0,1fr)_52px_60px_minmax(0,160px)_auto] items-center px-3 py-1.5 hover:bg-slate-50 border-t border-slate-100 text-xs">
+                              <div key={doc.id} className="grid grid-cols-[minmax(0,1fr)_48px_56px_minmax(0,130px)_auto] items-center px-3 py-1.5 hover:bg-slate-50 border-t border-slate-100 text-xs">
                                 <span className="font-medium text-slate-700 truncate pr-2" title={docFilename}>{docFilename}</span>
                                 <span className="text-slate-400 text-center">—</span>
                                 <span className="text-slate-500 text-center font-mono">{doc.revision ? `Rev ${doc.revision}` : "—"}</span>
@@ -1058,7 +1058,11 @@ function InternalTab({
   };
 
   // FileRow: renders one submission — grid layout (filename | status | rev | uploader+date | actions)
-  const FileRow = ({ sub, allSubs, isBackup }: { sub: Submission; allSubs: Submission[]; isBackup?: boolean }) => {
+  // Actions order: compare → backup/history → review → download → edit → delete
+  const FileRow = ({ sub, allSubs, isBackup, hasHistory, historyExpanded, onToggleHistory }: {
+    sub: Submission; allSubs: Submission[]; isBackup?: boolean;
+    hasHistory?: boolean; historyExpanded?: boolean; onToggleHistory?: () => void;
+  }) => {
     const url = fileUrl(sub.projectId, sub.filePath);
     const fname = sub.originalFilename ?? sub.drawingName;
     const ext = (sub.filePath.split(".").pop() ?? "").toUpperCase();
@@ -1066,7 +1070,7 @@ function InternalTab({
     const pdfSiblings = allSubs.filter((s) => s.filePath.toLowerCase().endsWith(".pdf") && s.drawingName === sub.drawingName);
     const hasPDFHistory = pdfSiblings.length >= 2;
     return (
-      <div className={`grid grid-cols-[minmax(0,1fr)_52px_60px_minmax(0,160px)_auto] items-center px-3 py-1.5 hover:bg-slate-50 border-b border-slate-100 last:border-b-0 transition text-xs ${isBackup ? "bg-amber-50/30" : ""}`}>
+      <div className={`grid grid-cols-[minmax(0,1fr)_48px_56px_minmax(0,130px)_auto] items-center px-3 py-1.5 hover:bg-slate-50 border-b border-slate-100 last:border-b-0 transition text-xs ${isBackup ? "bg-amber-50/30" : ""}`}>
         <span className="font-medium text-slate-700 truncate pr-2" title={fname}>
           {fname}
           {isBackup && <span className="ml-1.5 px-1 py-0.5 bg-amber-100 text-amber-600 rounded font-medium">backup</span>}
@@ -1076,21 +1080,34 @@ function InternalTab({
         <span className="text-slate-500 text-center font-mono">Rev {sub.revision}</span>
         <span className="text-slate-400 truncate">{sub.submitter.name} · {formatDate(sub.submittedAt)}</span>
         <div className="flex items-center gap-0.5 justify-end">
-          <button onClick={() => { setPreviewUrl(url); setPreviewName(fname); }}
-            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Preview"><IconEye /></button>
-          <a href={url} download
-            className="p-1.5 text-slate-500 hover:bg-slate-100 rounded-lg transition inline-flex" title="Download"><IconDownload /></a>
+          {/* 1. Compare */}
           {hasPDFHistory && (
             <button onClick={() => openCompare(sub.drawingName)}
-              className="p-1.5 text-purple-600 hover:bg-purple-50 rounded-lg transition" title="Compare with previous revision"><IconCompare /></button>
+              className="p-1.5 text-purple-600 hover:bg-purple-50 rounded-lg transition" title="Compare revisions"><IconCompare /></button>
           )}
+          {/* 2. Backup files / history toggle */}
+          {hasHistory && !isBackup && onToggleHistory && (
+            <button onClick={onToggleHistory}
+              className={`p-1.5 rounded-lg transition ${historyExpanded ? "text-amber-600 bg-amber-50" : "text-amber-500 hover:bg-amber-50"}`}
+              title={historyExpanded ? "Hide backup files" : "Show backup files"}>
+              <IconHistory />
+            </button>
+          )}
+          {/* 3. Review */}
+          <button onClick={() => { setPreviewUrl(url); setPreviewName(fname); }}
+            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Review"><IconEye /></button>
+          {/* 4. Download */}
+          <a href={url} download
+            className="p-1.5 text-slate-500 hover:bg-slate-100 rounded-lg transition inline-flex" title="Download"><IconDownload /></a>
+          {/* 5. Edit */}
+          {canEdit && !isBackup && (
+            <button onClick={() => setRenameSubmission(sub)}
+              className="p-1.5 text-slate-500 hover:bg-slate-100 rounded-lg transition" title="Edit"><IconPencil /></button>
+          )}
+          {/* 6. Delete */}
           {canEdit && (
-            <>
-              <button onClick={() => setRenameSubmission(sub)}
-                className="p-1.5 text-slate-500 hover:bg-slate-100 rounded-lg transition" title="Rename"><IconPencil /></button>
-              <button onClick={() => deleteSubmission(sub.id)}
-                className="p-1.5 text-red-400 hover:bg-red-50 hover:text-red-600 rounded-lg transition" title="Delete"><IconTrash /></button>
-            </>
+            <button onClick={() => deleteSubmission(sub.id)}
+              className="p-1.5 text-red-400 hover:bg-red-50 hover:text-red-600 rounded-lg transition" title="Delete"><IconTrash /></button>
           )}
         </div>
       </div>
@@ -1099,7 +1116,7 @@ function InternalTab({
 
   // Unified file table header — same columns used everywhere
   const FileTableHeader = () => (
-    <div className="grid grid-cols-[minmax(0,1fr)_52px_60px_minmax(0,160px)_auto] px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wider select-none">
+    <div className="grid grid-cols-[minmax(0,1fr)_48px_56px_minmax(0,130px)_auto] px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wider select-none">
       <span>File Name</span>
       <span className="text-center">Status</span>
       <span className="text-center">Revision</span>
@@ -1114,16 +1131,12 @@ function InternalTab({
     const hKey = `${histKey}:${drawingName}`;
     return (
       <div>
-        <div className="flex items-center">
-          <div className="flex-1 min-w-0"><FileRow sub={latest} allSubs={subs} /></div>
-          {history.length > 0 && (
-            <button onClick={() => toggleHistory(hKey)}
-              className="shrink-0 mr-2 p-1.5 text-amber-500 hover:bg-amber-50 rounded-lg transition"
-              title={expandedHistory.has(hKey) ? "Hide history" : `${history.length} older revision(s)`}>
-              <IconHistory />
-            </button>
-          )}
-        </div>
+        <FileRow
+          sub={latest} allSubs={subs}
+          hasHistory={history.length > 0}
+          historyExpanded={expandedHistory.has(hKey)}
+          onToggleHistory={() => toggleHistory(hKey)}
+        />
         {history.length > 0 && expandedHistory.has(hKey) && (
           <div className="border-t border-amber-100 bg-amber-50/30">
             {history.map((h) => <FileRow key={h.id} sub={h} allSubs={subs} isBackup />)}
@@ -1290,12 +1303,6 @@ function InternalTab({
             Marking Plan
             <span className="text-xs text-slate-400 font-normal">({totalFiles})</span>
           </h3>
-          {canEdit && (
-            <button onClick={(e) => { e.stopPropagation(); setUploadSlot({ optionType: "marking_plan", label: "Marking Plan" }); }}
-              className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2.5 py-1 rounded-lg transition">
-              Upload
-            </button>
-          )}
         </div>
         {isOpen && (
           allLevels.length === 0
@@ -1314,12 +1321,6 @@ function InternalTab({
                       {level}
                       <span className="font-normal text-slate-400 ml-1">({folderFileCount})</span>
                     </span>
-                    {canEdit && (
-                      <button onClick={(e) => { e.stopPropagation(); setUploadSlot({ optionType: "marking_plan", level, label: `Marking Plan ${level}` }); }}
-                        className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
-                        Upload
-                      </button>
-                    )}
                   </div>
                   {isFolderOpen && (
                     <div className="ml-4">
@@ -1408,12 +1409,6 @@ function InternalTab({
                         className="text-xs text-green-700 border border-green-200 hover:bg-green-50 px-2 py-0.5 rounded-lg transition">
                         CSV
                       </button>
-                      {canEdit && (
-                        <button onClick={() => setUploadSlot({ optionType: type, label: sdLabels[type] })}
-                          className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
-                          Upload
-                        </button>
-                      )}
                     </div>
                   </div>
                   {isSubOpen && (
@@ -2387,7 +2382,7 @@ function DonutChart({
   const pct = total > 0 ? Math.round((ifc / total) * 100) : 0;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col items-center">
+    <div className="bg-white border border-blue-200 rounded-2xl shadow-sm overflow-hidden flex flex-col items-center">
       <div className="h-1.5 w-full bg-gradient-to-r from-blue-500 to-blue-400" />
       <div className="p-5 flex flex-col items-center w-full">
       <h3 className="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-4">{title}</h3>
@@ -2492,26 +2487,41 @@ function BarChart({
                     {/* IFC at bottom */}
                     {ifcPct > 0 && (
                       <div
-                        className="absolute bottom-0 left-0 right-0 bg-green-500"
+                        className="absolute bottom-0 left-0 right-0 bg-green-500 flex items-center justify-center overflow-hidden"
                         style={{ height: `${ifcPct}%` }}
                         title={`IFC: ${b.ifc}`}
-                      />
+                      >
+                        {ifcPct >= 14 && <span className="text-[9px] font-bold text-white leading-none">{b.ifc}</span>}
+                      </div>
                     )}
                     {/* IFA above IFC */}
                     {ifaPct > 0 && (
                       <div
-                        className="absolute left-0 right-0 bg-red-500"
+                        className="absolute left-0 right-0 bg-red-500 flex items-center justify-center overflow-hidden"
                         style={{ bottom: `${ifcPct}%`, height: `${ifaPct}%` }}
                         title={`IFA: ${b.ifa}`}
-                      />
+                      >
+                        {ifaPct >= 14 && <span className="text-[9px] font-bold text-white leading-none">{b.ifa}</span>}
+                      </div>
                     )}
                     {/* Pending at top */}
                     {pendPct > 0 && (
                       <div
-                        className="absolute left-0 right-0 bg-yellow-400"
+                        className="absolute left-0 right-0 bg-yellow-400 flex items-center justify-center overflow-hidden"
                         style={{ bottom: `${ifcPct + ifaPct}%`, height: `${pendPct}%` }}
                         title={`Pending: ${b.pending}`}
-                      />
+                      >
+                        {pendPct >= 14 && <span className="text-[9px] font-bold text-slate-700 leading-none">{b.pending}</span>}
+                      </div>
+                    )}
+                    {/* Total above bar */}
+                    {total > 0 && (
+                      <div
+                        className="absolute left-0 right-0 text-center text-[9px] font-semibold text-slate-500 leading-none pointer-events-none"
+                        style={{ bottom: `${ifcPct + ifaPct + pendPct}%`, transform: "translateY(-3px)" }}
+                      >
+                        {total}
+                      </div>
                     )}
                     {total === 0 && (
                       <div className="absolute bottom-0 left-0 right-0 bg-slate-100 rounded-t" style={{ height: 3 }} />
@@ -2630,7 +2640,7 @@ function DashboardTab({
   return (
     <div className="space-y-6">
       {/* Row 1: Search Drawings (at top) */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div className="bg-white border border-blue-200 rounded-2xl shadow-sm overflow-hidden">
         <div className="h-1.5 bg-blue-500" />
         <div className="p-5">
         <h3 className="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-4">Search Drawings</h3>
@@ -2708,7 +2718,7 @@ function DashboardTab({
         </div>
 
         {/* Right: Bar Chart(s) */}
-        <div className="col-span-2 bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+        <div className="col-span-2 bg-white border border-blue-200 rounded-2xl shadow-sm overflow-hidden flex flex-col">
           <div className="h-1.5 bg-gradient-to-r from-blue-600 to-blue-400" />
           <div className="p-5 flex flex-col flex-1 min-h-0 gap-4">
           <div className="flex items-center justify-between flex-wrap gap-2 shrink-0">
@@ -2771,7 +2781,7 @@ function DashboardTab({
 
       {/* Row 3: Detailed Stats Table */}
       {sortedLevels.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        <div className="bg-white border border-blue-200 rounded-2xl shadow-sm overflow-hidden">
           <div className="h-1.5 bg-gradient-to-r from-blue-600 to-indigo-400" />
           <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50">
             <h3 className="text-sm font-semibold text-slate-600 uppercase tracking-wide">Drawing Statistics by Level</h3>
@@ -2809,7 +2819,7 @@ function DashboardTab({
                   <th className="px-3 py-1.5 text-center text-green-600 font-medium">IFC</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {sortedLevels.map((level) => {
                   const ls = levelStats.find((l) => l.level === level.name);
                   const dowelStats   = getMarkingPlanStats(level.name, "dowel");
@@ -2817,27 +2827,27 @@ function DashboardTab({
                   const halfenStats  = getMarkingPlanStats(level.name, "halfen");
                   const mpStats      = getMarkingPlanStats(level.name, "mp");
                   const cell = (val: number, color = "text-slate-700") =>
-                    val > 0 ? <span className={`font-semibold ${color}`}>{val}</span> : <span className="text-slate-300">—</span>;
+                    val > 0 ? <span className={`font-semibold ${color}`}>{val}</span> : <span className="text-slate-300 select-none">&ndash;</span>;
                   return (
                     <tr key={level.id} className="hover:bg-slate-50">
                       <td className="px-4 py-2 font-semibold text-slate-700 whitespace-nowrap">{level.name}</td>
-                      <td className="px-3 py-2 text-center text-slate-600 border-l border-slate-100">{level.panelCount > 0 ? level.panelCount : <span className="text-slate-300">—</span>}</td>
+                      <td className="px-3 py-2 text-center text-slate-600 border-l border-slate-200">{level.panelCount > 0 ? level.panelCount : <span className="text-slate-300 select-none">&ndash;</span>}</td>
                       <td className="px-3 py-2 text-center">{cell(ls?.ifaPanel ?? 0, "text-red-500")}</td>
                       <td className="px-3 py-2 text-center">{cell(ls?.ifcPanel ?? 0, "text-green-600")}</td>
-                      <td className="px-3 py-2 text-center text-slate-600 border-l border-slate-100">{level.columnCount > 0 ? level.columnCount : <span className="text-slate-300">—</span>}</td>
+                      <td className="px-3 py-2 text-center text-slate-600 border-l border-slate-200">{level.columnCount > 0 ? level.columnCount : <span className="text-slate-300 select-none">&ndash;</span>}</td>
                       <td className="px-3 py-2 text-center">{cell(ls?.ifaColumn ?? 0, "text-red-500")}</td>
                       <td className="px-3 py-2 text-center">{cell(ls?.ifcColumn ?? 0, "text-green-600")}</td>
                       {/* Dowel */}
-                      <td className="px-3 py-2 text-center border-l border-slate-100">{cell(dowelStats.ifa, "text-red-500")}</td>
+                      <td className="px-3 py-2 text-center border-l border-slate-200">{cell(dowelStats.ifa, "text-red-500")}</td>
                       <td className="px-3 py-2 text-center">{cell(dowelStats.ifc, "text-green-600")}</td>
                       {/* Bracing */}
-                      <td className="px-3 py-2 text-center border-l border-slate-100">{cell(bracingStats.ifa, "text-red-500")}</td>
+                      <td className="px-3 py-2 text-center border-l border-slate-200">{cell(bracingStats.ifa, "text-red-500")}</td>
                       <td className="px-3 py-2 text-center">{cell(bracingStats.ifc, "text-green-600")}</td>
                       {/* Halfen */}
-                      <td className="px-3 py-2 text-center border-l border-slate-100">{cell(halfenStats.ifa, "text-red-500")}</td>
+                      <td className="px-3 py-2 text-center border-l border-slate-200">{cell(halfenStats.ifa, "text-red-500")}</td>
                       <td className="px-3 py-2 text-center">{cell(halfenStats.ifc, "text-green-600")}</td>
                       {/* Marking Plan */}
-                      <td className="px-3 py-2 text-center border-l border-slate-100">{cell(mpStats.ifa, "text-red-500")}</td>
+                      <td className="px-3 py-2 text-center border-l border-slate-200">{cell(mpStats.ifa, "text-red-500")}</td>
                       <td className="px-3 py-2 text-center">{cell(mpStats.ifc, "text-green-600")}</td>
                     </tr>
                   );
