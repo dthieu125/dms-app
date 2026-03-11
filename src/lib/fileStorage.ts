@@ -85,20 +85,36 @@ export function resolveExternalFilePaths(
 }
 
 // ─────────────────────────────────────────────────────────────────
+// Marking Plan subfolder routing based on drawing name keywords
+// ─────────────────────────────────────────────────────────────────
+function getMPSubfolder(drawingName: string): string | null {
+  const lower = drawingName.toLowerCase();
+  if (lower.includes("dowel"))   return "Dowel Plan";
+  if (lower.includes("bracing")) return "Bracing Plan";
+  if (lower.includes("halfen"))  return "Halfen";
+  return null; // plain marking plan → stays in the level folder
+}
+
+// ─────────────────────────────────────────────────────────────────
 // Resolve the absolute directory to store a submitted file
 //
 // Structure:
 //   /storage/projects/{projectId}/Internal/Shop Drawing/
 //     Elevation/                          ← no level subfolder
-//     Marking Plan/{level}/
-//     Panel/{level}/
-//     Column/{level}/
-//     Connection Detail/{level}/
+//     Marking Plan/{level}/               ← plain marking plans
+//     Marking Plan/{level}/Dowel Plan/    ← keyword: dowel
+//     Marking Plan/{level}/Bracing Plan/  ← keyword: bracing
+//     Marking Plan/{level}/Halfen/        ← keyword: halfen
+//     Panel/{level}/{zone?}/
+//     Column/{level}/{zone?}/
+//     Connection Detail/
 // ─────────────────────────────────────────────────────────────────
 export function resolveStorageDir(
   projectId: number,
   optionType: string,
-  level: string | null | undefined
+  level: string | null | undefined,
+  zone?: string | null,
+  drawingName?: string | null
 ): string {
   const storageRoot = process.env.STORAGE_ROOT ?? "./storage";
   const base = path.resolve(
@@ -118,7 +134,22 @@ export function resolveStorageDir(
 
   // Sanitise level to prevent path traversal
   const safeLevel = level.replace(/[/\\..]/g, "_").trim();
-  return path.join(base, safeLevel);
+  const levelDir = path.join(base, safeLevel);
+
+  // Marking Plan: route into named subfolders based on drawing name keywords
+  if (optionType === "marking_plan" && drawingName) {
+    const sub = getMPSubfolder(drawingName);
+    if (sub) return path.join(levelDir, sub);
+    return levelDir; // plain marking plan → no extra subfolder
+  }
+
+  // Optional zone sub-folder (panel, column, beam)
+  if (zone && zone.trim()) {
+    const safeZone = zone.replace(/[/\\..]/g, "_").trim();
+    return path.join(levelDir, safeZone);
+  }
+
+  return levelDir;
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -131,9 +162,10 @@ export function resolveFilePaths(
   revision: string,
   status: string,
   level: string | null | undefined,
-  ext: string = ".pdf"
+  ext: string = ".pdf",
+  zone?: string | null
 ): { absolutePath: string; relativePath: string } {
-  const dir = resolveStorageDir(projectId, optionType, level);
+  const dir = resolveStorageDir(projectId, optionType, level, zone, drawingName);
 
   // Sanitise inputs to prevent path traversal
   const safeName = drawingName.replace(/[/\\..]/g, "_");

@@ -30,6 +30,7 @@ model User {
   packagesSubmitted     SubmitPackage[]       @relation("PkgSubmittedBy")
   packagesRequested     SubmitPackage[]       @relation("PkgRequestedBy")
   uploadedRequirements  ProjectRequirement[]
+  notifications         Notification[]
 
   @@map("users")
 }
@@ -73,6 +74,7 @@ model Project {
   temporarySubmissions TemporarySubmission[]
   submitPackages    SubmitPackage[]
   requirements      ProjectRequirement[]
+  notifications     Notification[]
 
   @@map("projects")
 }
@@ -129,6 +131,7 @@ model DrawingSubmission {
   optionType       OptionType @map("option_type")
   revision         String
   level            String?    // NULL when optionType = elevation or connection_detail
+  zone             String?    // Optional zone/pour for panel/column/beam
   status           DrawStatus
   filePath         String     @map("file_path")
   originalFilename String     @map("original_filename")
@@ -138,7 +141,7 @@ model DrawingSubmission {
   project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   submitter User    @relation(fields: [submittedBy], references: [id])
 
-  @@unique([projectId, drawingName, revision])
+  @@index([projectId, drawingName])
   @@map("drawing_submissions")
 }
 
@@ -212,16 +215,19 @@ enum TempStatus {
 // Created after admin submits or rejects a request
 // ─────────────────────────────────────────────
 model SubmitPackage {
-  id             Int       @id @default(autoincrement())
-  projectId      Int       @map("project_id")
-  packageName    String    @map("package_name")
-  status         PkgStatus
-  submittedById  Int       @map("submitted_by_id")
-  requestedById  Int?      @map("requested_by_id")
-  submittedAt    DateTime  @default(now()) @map("submitted_at")
-  filesJson      Json      @map("files_json")
-  submissionIds  Json      @map("submission_ids")
-  zipRelPath     String?   @map("zip_rel_path")
+  id               Int       @id @default(autoincrement())
+  projectId        Int       @map("project_id")
+  packageName      String    @map("package_name")
+  status           PkgStatus
+  submittedById    Int       @map("submitted_by_id")
+  requestedById    Int?      @map("requested_by_id")
+  submittedAt      DateTime  @default(now()) @map("submitted_at")
+  filesJson        Json      @map("files_json")
+  submissionIds    Json      @map("submission_ids")
+  zipRelPath       String?   @map("zip_rel_path")
+  rejectMessage    String?   @map("reject_message")
+  rejectFilePath   String?   @map("reject_file_path")
+  rejectFilename   String?   @map("reject_filename")
 
   project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   submittedBy User    @relation("PkgSubmittedBy", fields: [submittedById], references: [id])
@@ -233,6 +239,24 @@ model SubmitPackage {
 enum PkgStatus {
   submitted
   rejected
+}
+
+// ─────────────────────────────────────────────
+// NOTIFICATIONS
+// ─────────────────────────────────────────────
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  projectId Int?     @map("project_id")
+  type      String   // "member_added" | "member_removed" | "submit_approved" | "submit_rejected"
+  message   String
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
 }
 
 // ─────────────────────────────────────────────

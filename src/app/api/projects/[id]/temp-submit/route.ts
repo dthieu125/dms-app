@@ -15,13 +15,15 @@ interface TempFileMeta {
   revision: string;
   status: string;
   level: string;
+  zone: string;
   filename: string;       // name on disk in temp folder
   originalFilename: string;
 }
 
 // ─── GET /api/projects/:id/temp-submit ───────────────────────────
-// Returns all pending temporary submissions for admin review
-export async function GET(_req: NextRequest, { params }: Params) {
+// Returns pending temporary submissions.
+// Admins see all; editors see only their own.
+export async function GET(req: NextRequest, { params }: Params) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
 
@@ -30,8 +32,18 @@ export async function GET(_req: NextRequest, { params }: Params) {
 
   if (!(await requireMember(projectId, user.userId))) return forbidden();
 
+  // Check if admin
+  const membership = await prisma.projectMember.findUnique({
+    where: { projectId_userId: { projectId, userId: user.userId } },
+  });
+  const isAdmin = membership?.role === "admin";
+
   const records = await prisma.temporarySubmission.findMany({
-    where: { projectId, status: "pending" },
+    where: {
+      projectId,
+      status: "pending",
+      ...(isAdmin ? {} : { requestedById: user.userId }),
+    },
     include: {
       requestedBy: { select: { id: true, name: true, email: true } },
     },
@@ -87,13 +99,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     const revision = ((formData.get(`revision_${i}`) as string | null)?.trim() ?? "A").toUpperCase();
     const status = (formData.get(`status_${i}`) as string | null) ?? "IFA";
     const level = ((formData.get(`level_${i}`) as string | null)?.trim()) ?? "";
+    const zone = ((formData.get(`zone_${i}`) as string | null)?.trim()) ?? "";
 
     const ext = path.extname(file.name).toLowerCase() || ".pdf";
     const filename = `${i}${ext}`;
     const buffer = Buffer.from(await file.arrayBuffer());
     await writeFile(path.join(tempDir, filename), buffer);
 
-    filesJson.push({ drawingName, optionType, revision, status, level, filename, originalFilename: file.name });
+    filesJson.push({ drawingName, optionType, revision, status, level, zone, filename, originalFilename: file.name });
   }
 
   if (filesJson.length === 0) return err("No valid files were provided");

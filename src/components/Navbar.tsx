@@ -3,12 +3,44 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
+
+interface Notification {
+  id: number;
+  type: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+  project: { id: number; name: string } | null;
+}
+
+function timeAgoShort(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+}
+
+const NOTIF_ICONS: Record<string, string> = {
+  member_added: "👥",
+  member_removed: "👤",
+  submit_approved: "✅",
+  submit_rejected: "❌",
+};
 
 export function Navbar() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const [avatar, setAvatar] = useState<string | null>(null);
+
+  // Notifications
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [showNotifs, setShowNotifs] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setAvatar(localStorage.getItem("dms_avatar"));
@@ -16,6 +48,52 @@ export function Navbar() {
     window.addEventListener("storage", handler);
     return () => window.removeEventListener("storage", handler);
   }, []);
+
+  const fetchNotifications = useCallback(async () => {
+    if (!user) return;
+    try {
+      const res = await fetch("/api/notifications");
+      if (res.ok) {
+        const json = await res.json();
+        setNotifications(json.data.notifications ?? []);
+        setUnreadCount(json.data.unreadCount ?? 0);
+      }
+    } catch { /* silently ignore */ }
+  }, [user]);
+
+  // Initial fetch + poll every 15s
+  useEffect(() => {
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 15000);
+    return () => clearInterval(interval);
+  }, [fetchNotifications]);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setShowNotifs(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const markAllRead = async () => {
+    await fetch("/api/notifications", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" });
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    setUnreadCount(0);
+  };
+
+  const markOneRead = async (id: number) => {
+    await fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [id] }),
+    });
+    setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, isRead: true } : n));
+    setUnreadCount((c) => Math.max(0, c - 1));
+  };
 
   if (!user) return null;
 
@@ -41,6 +119,63 @@ export function Navbar() {
       </div>
 
       <div className="flex items-center gap-4">
+        {/* Bell Icon */}
+        <div className="relative" ref={notifRef}>
+          <button
+            onClick={() => { setShowNotifs((v) => !v); if (!showNotifs && unreadCount > 0) markAllRead(); }}
+            className="relative p-2 text-slate-300 hover:text-white hover:bg-slate-700 rounded-lg transition"
+            title="Notifications"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            {unreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1 leading-none">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </button>
+
+          {/* Dropdown */}
+          {showNotifs && (
+            <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-[200] overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
+                <span className="text-sm font-semibold text-slate-700">Notifications</span>
+                {notifications.some((n) => !n.isRead) && (
+                  <button onClick={markAllRead} className="text-xs text-blue-600 hover:underline">Mark all read</button>
+                )}
+              </div>
+              <div className="max-h-80 overflow-y-auto divide-y divide-slate-50">
+                {notifications.length === 0 ? (
+                  <p className="text-sm text-slate-400 text-center py-8">No notifications</p>
+                ) : (
+                  notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      onClick={() => { if (!n.isRead) markOneRead(n.id); }}
+                      className={`px-4 py-3 cursor-pointer hover:bg-slate-50 transition ${n.isRead ? "" : "bg-blue-50"}`}
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <span className="text-base mt-0.5 shrink-0">{NOTIF_ICONS[n.type] ?? "🔔"}</span>
+                        <div className="flex-1 min-w-0">
+                          <p className={`text-xs leading-snug ${n.isRead ? "text-slate-600" : "text-slate-800 font-medium"}`}>
+                            {n.message}
+                          </p>
+                          {n.project && (
+                            <p className="text-[11px] text-blue-600 mt-0.5 truncate">{n.project.name}</p>
+                          )}
+                          <p className="text-[11px] text-slate-400 mt-0.5">{timeAgoShort(n.createdAt)}</p>
+                        </div>
+                        {!n.isRead && <div className="w-2 h-2 bg-blue-500 rounded-full shrink-0 mt-1" />}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
         <Link
           href="/profile"
           className={`flex items-center gap-2 text-sm transition ${

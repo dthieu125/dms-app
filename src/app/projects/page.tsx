@@ -243,10 +243,6 @@ function ProjectsContent() {
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [newCustomerId, setNewCustomerId] = useState<string>("");
-  const [panelLevels, setPanelLevels] = useState<string[]>([]);
-  const [columnLevels, setColumnLevels] = useState<string[]>([]);
-  const [markingPlanLevels, setMarkingPlanLevels] = useState<string[]>([]);
-  const [beamLevels, setBeamLevels] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
 
   const fetchProjects = useCallback(async () => {
@@ -266,7 +262,6 @@ function ProjectsContent() {
 
   const resetForm = () => {
     setNewName(""); setNewDesc(""); setNewCustomerId("");
-    setPanelLevels([]); setColumnLevels([]); setMarkingPlanLevels([]); setBeamLevels([]);
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -281,12 +276,6 @@ function ProjectsContent() {
           name: newName.trim(),
           description: newDesc.trim() || null,
           customerId: newCustomerId ? Number(newCustomerId) : null,
-          levels: {
-            panel: panelLevels,
-            column: columnLevels,
-            marking_plan: markingPlanLevels,
-            beam: beamLevels,
-          },
         }),
       });
       const json = await res.json();
@@ -443,18 +432,6 @@ function ProjectsContent() {
                       <option value="">— No customer —</option>
                       {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </select>
-                  </div>
-                  <div className="border-t border-slate-100 pt-4">
-                    <p className="text-sm font-semibold text-slate-700 mb-3">
-                      Drawing Levels
-                      <span className="text-slate-400 font-normal ml-1">(define levels for each type)</span>
-                    </p>
-                    <div className="space-y-3">
-                      <LevelTagInput label="Panel Levels" values={panelLevels} onChange={setPanelLevels} />
-                      <LevelTagInput label="Column Levels" values={columnLevels} onChange={setColumnLevels} />
-                      <LevelTagInput label="Marking Plan Levels" values={markingPlanLevels} onChange={setMarkingPlanLevels} />
-                      <LevelTagInput label="Beam Levels" values={beamLevels} onChange={setBeamLevels} />
-                    </div>
                   </div>
                   <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onClick={() => { setShowCreate(false); resetForm(); }}

@@ -18,14 +18,15 @@ interface TempFileMeta {
   revision: string;
   status: string;
   level: string;
+  zone?: string;
   filename: string;
   originalFilename: string;
 }
 
 // ─── PATCH /api/projects/:id/temp-submit/:reqId ───────────────────
-// body: { action: "approve" | "reject" }
+// Accepts FormData: action, rejectMessage (optional), rejectFile (optional File)
 // approve: moves files to Internal, creates zip, adds history record
-// reject:  zips files, adds history record as rejected
+// reject:  zips files, adds history record as rejected, stores reject message/file
 export async function PATCH(req: NextRequest, { params }: Params) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -38,8 +39,24 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   if (!(await requireAdmin(projectId, user.userId))) return forbidden();
 
-  const body = await req.json().catch(() => ({})) as { action?: string };
-  const action = body.action;
+  // Accept both JSON and FormData
+  let action: string | undefined;
+  let rejectMessage: string | undefined;
+  let rejectFile: File | null = null;
+
+  const contentType = req.headers.get("content-type") ?? "";
+  if (contentType.includes("multipart/form-data")) {
+    const fd = await req.formData().catch(() => null);
+    if (!fd) return err("Invalid form data");
+    action = (fd.get("action") as string | null) ?? undefined;
+    rejectMessage = (fd.get("rejectMessage") as string | null)?.trim() || undefined;
+    rejectFile = fd.get("rejectFile") as File | null;
+  } else {
+    const body = await req.json().catch(() => ({})) as { action?: string; rejectMessage?: string };
+    action = body.action;
+    rejectMessage = body.rejectMessage?.trim() || undefined;
+  }
+
   if (action !== "approve" && action !== "reject") {
     return err("action must be 'approve' or 'reject'");
   }
@@ -81,7 +98,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         fileMeta.revision,
         fileMeta.status,
         needsLevel ? (fileMeta.level || null) : null,
-        ext
+        ext,
+        needsLevel ? (fileMeta.zone || null) : null
       );
 
       await mkdir(path.dirname(destPath), { recursive: true });
@@ -118,6 +136,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
             optionType: fileMeta.optionType as OptionType,
             revision: fileMeta.revision,
             level: needsLevel ? (fileMeta.level || null) : null,
+            zone: needsLevel ? (fileMeta.zone || null) : null,
             status: fileMeta.status as DrawStatus,
             filePath: relativePath,
             originalFilename: fileMeta.originalFilename,
@@ -152,6 +171,18 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
   }
 
+  // ── Save reject file (if provided) ───────────────────────────────
+  let savedRejectFilePath: string | null = null;
+  let savedRejectFilename: string | null = null;
+  if (action === "reject" && rejectFile && rejectFile.size > 0) {
+    const ext = path.extname(rejectFile.name) || ".pdf";
+    savedRejectFilename = rejectFile.name;
+    savedRejectFilePath = `projects/${projectId}/packages/reject_${requestId}${ext}`;
+    const absRejectPath = absoluteFromRelative(savedRejectFilePath);
+    await mkdir(path.dirname(absRejectPath), { recursive: true });
+    await writeFile(absRejectPath, Buffer.from(await rejectFile.arrayBuffer()));
+  }
+
   // ── Create submit history record ─────────────────────────────────
   const pkg = await prisma.submitPackage.create({
     data: {
@@ -163,6 +194,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       filesJson: pkgFiles,
       submissionIds,
       zipRelPath,
+      rejectMessage: action === "reject" ? (rejectMessage ?? null) : null,
+      rejectFilePath: savedRejectFilePath,
+      rejectFilename: savedRejectFilename,
     },
     include: {
       submittedBy: { select: { id: true, name: true } },
@@ -177,6 +211,19 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       status: action === "approve" ? "approved" : "rejected",
       processedById: user.userId,
       processedAt: new Date(),
+    },
+  });
+
+  // ── Notify the requester ─────────────────────────────────────────
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true } });
+  await prisma.notification.create({
+    data: {
+      userId: record.requestedById,
+      projectId,
+      type: action === "approve" ? "submit_approved" : "submit_rejected",
+      message: action === "approve"
+        ? `Your submission "${record.packageName}" has been approved and added to Internal.`
+        : `Your submission "${record.packageName}" was rejected (Re-work) in project "${project?.name ?? projectId}".`,
     },
   });
 

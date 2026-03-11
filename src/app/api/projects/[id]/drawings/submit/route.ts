@@ -50,6 +50,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   const optionType = (formData.get("optionType") as string)?.trim();
   const revision = (formData.get("revision") as string)?.trim();
   const level = (formData.get("level") as string)?.trim() || null;
+  const zone = (formData.get("zone") as string)?.trim() || null;
   const status = (formData.get("status") as string)?.trim();
   const file = formData.get("file") as File | null;
 
@@ -76,14 +77,13 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 
   const overwrite = formData.get("overwrite") === "true";
 
-  // Check duplicate revision
-  const duplicate = await prisma.drawingSubmission.findUnique({
+  // Check duplicate — only conflict if same name + revision + same file extension
+  const duplicate = await prisma.drawingSubmission.findFirst({
     where: {
-      projectId_drawingName_revision: {
-        projectId,
-        drawingName,
-        revision,
-      },
+      projectId,
+      drawingName,
+      revision,
+      originalFilename: { endsWith: fileExt, mode: "insensitive" },
     },
   });
   if (duplicate && !overwrite) {
@@ -98,7 +98,8 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     revision,
     status,
     optionType === "elevation" || optionType === "connection_detail" ? null : level,
-    fileExt
+    fileExt,
+    zone
   );
 
   // ─── Save file to disk ─────────────────────────────────────────
@@ -161,6 +162,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       optionType: optionType as OptionType,
       revision,
       level: optionType === "elevation" ? null : level,
+      zone: zone || null,
       status: status as DrawStatus,
       filePath: relativePath,
       originalFilename: file.name,

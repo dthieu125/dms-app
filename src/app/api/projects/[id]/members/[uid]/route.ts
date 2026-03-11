@@ -79,5 +79,16 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
     where: { projectId_userId: { projectId, userId: targetUserId } },
   });
 
+  // Notify removed member
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true } });
+  await prisma.notification.create({
+    data: {
+      userId: targetUserId,
+      projectId,
+      type: "member_removed",
+      message: `You were removed from project "${project?.name ?? projectId}".`,
+    },
+  });
+
   return ok({ message: "Member removed" });
 }

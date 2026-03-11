@@ -39,8 +39,10 @@ interface Submission {
   optionType: string;
   revision: string;
   level: string | null;
+  zone?: string | null;
   status: "IFA" | "IFC";
   filePath: string;
+  originalFilename?: string;
   projectId: number;
   submittedAt: string;
   submittedBy: number;
@@ -490,15 +492,19 @@ function ExternalTab({ projectId, canEdit }: { projectId: number; canEdit: boole
   const [expandedSubtypes, setExpandedSubtypes] = useState<Set<string>>(new Set());
   const fileInputsRef = useRef<Record<string, HTMLInputElement | null>>({});
 
-  const fetchDocs = useCallback(async () => {
-    setLoading(true);
+  const fetchDocs = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     const res = await fetch(`/api/projects/${projectId}/external`);
     const json = await res.json();
     if (res.ok) setDocs(json.data);
-    setLoading(false);
+    if (!silent) setLoading(false);
   }, [projectId]);
 
-  useEffect(() => { fetchDocs(); }, [fetchDocs]);
+  useEffect(() => {
+    fetchDocs();
+    const interval = setInterval(() => fetchDocs(true), 30000);
+    return () => clearInterval(interval);
+  }, [fetchDocs]);
 
   const docsFor = (category: string, subType: string) => {
     const q = search.toLowerCase().trim();
@@ -619,14 +625,10 @@ function ExternalTab({ projectId, canEdit }: { projectId: number; canEdit: boole
                             const docUrl = fileUrl(projectId, doc.filePath);
                             const docFilename = doc.originalFilename ?? doc.name;
                             return (
-                              <div key={doc.id} className="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50">
-                                <div className="min-w-0 flex-1">
-                                  <span className="text-sm text-slate-700 font-medium">{doc.name}</span>
-                                  <span className="ml-2 text-xs text-slate-400">
-                                    &middot; {doc.uploader.name} &middot; {new Date(doc.uploadedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1 shrink-0 ml-3">
+                              <div key={doc.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,140px)_auto] items-center px-3 py-1.5 hover:bg-slate-50 border-t border-slate-100 text-xs">
+                                <span className="font-medium text-slate-700 truncate pr-2" title={docFilename}>{docFilename}</span>
+                                <span className="text-slate-400 truncate">{doc.uploader.name} · {new Date(doc.uploadedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</span>
+                                <div className="flex items-center gap-1 shrink-0 justify-end">
                                   <button
                                     onClick={() => { setPreviewUrl(docUrl); setPreviewName(docFilename); }}
                                     className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Preview"
@@ -927,15 +929,19 @@ function InternalTab({
   const [diffModal, setDiffModal] = useState<{ urlA: string; urlB: string; labelA: string; labelB: string } | null>(null);
   const [exportDialog, setExportDialog] = useState<{ optionType: string; title: string } | null>(null);
 
-  const fetchAll = useCallback(async () => {
-    setLoading(true);
+  const fetchAll = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     const res = await fetch(`/api/projects/${projectId}/drawings?all=true`);
     const json = await res.json();
     if (res.ok) setAllDrawings(json.data);
-    setLoading(false);
+    if (!silent) setLoading(false);
   }, [projectId]);
 
-  useEffect(() => { fetchAll(); }, [fetchAll]);
+  useEffect(() => {
+    fetchAll();
+    const interval = setInterval(() => fetchAll(true), 30000);
+    return () => clearInterval(interval);
+  }, [fetchAll]);
 
   const deleteSubmission = async (subId: number) => {
     if (!confirm("Delete this file? This cannot be undone.")) return;
@@ -1028,22 +1034,20 @@ function InternalTab({
     a.click(); URL.revokeObjectURL(a.href);
   };
 
-  // FileRow: renders one submission with icon action buttons
+  // FileRow: renders one submission — grid layout (filename | status | rev | uploader+date | actions)
   const FileRow = ({ sub, allSubs, isBackup }: { sub: Submission; allSubs: Submission[]; isBackup?: boolean }) => {
     const url = fileUrl(sub.projectId, sub.filePath);
-    const fname = sub.filePath.replace(/\\/g, "/").split("/").pop() ?? sub.drawingName;
+    const fname = sub.originalFilename ?? sub.drawingName;
     const hasPDFHistory = allSubs.filter((s) => s.filePath.toLowerCase().endsWith(".pdf")).length >= 2;
     return (
-      <div className={`flex items-center justify-between px-4 py-2 hover:bg-slate-50 border-b border-slate-100 last:border-b-0 transition ${isBackup ? "bg-amber-50/30" : ""}`}>
-        <div className="min-w-0 flex-1 flex items-center gap-2 flex-wrap">
-          <span className="text-sm font-medium text-slate-700 truncate max-w-xs">{fname}</span>
-          <span className={`text-xs px-1.5 py-0.5 rounded font-medium shrink-0 ${STATUS_COLORS_SHARED[sub.status] ?? ""}`}>{sub.status}</span>
-          <span className="text-xs text-slate-400 shrink-0">Rev {sub.revision}</span>
-          <span className="text-xs text-slate-400 shrink-0">{sub.submitter.name}</span>
-          <span className="text-xs text-slate-300 shrink-0">{formatDate(sub.submittedAt)}</span>
-          {isBackup && <span className="text-xs px-1 py-0.5 bg-amber-100 text-amber-600 rounded font-medium shrink-0">backup</span>}
-        </div>
-        <div className="flex items-center gap-0.5 shrink-0 ml-2">
+      <div className={`grid grid-cols-[minmax(0,1fr)_52px_52px_minmax(0,160px)_auto] items-center px-3 py-1.5 hover:bg-slate-50 border-b border-slate-100 last:border-b-0 transition text-xs ${isBackup ? "bg-amber-50/30" : ""}`}>
+        <span className="font-medium text-slate-700 truncate pr-2" title={fname}>
+          {fname}{isBackup && <span className="ml-1.5 px-1 py-0.5 bg-amber-100 text-amber-600 rounded font-medium">backup</span>}
+        </span>
+        <span className={`px-1.5 py-0.5 rounded font-medium text-center ${STATUS_COLORS_SHARED[sub.status] ?? ""}`}>{sub.status}</span>
+        <span className="text-slate-400 text-center">Rev {sub.revision}</span>
+        <span className="text-slate-400 truncate">{sub.submitter.name} · {formatDate(sub.submittedAt)}</span>
+        <div className="flex items-center gap-0.5 justify-end">
           <button onClick={() => { setPreviewUrl(url); setPreviewName(fname); }}
             className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Preview"><IconEye /></button>
           <a href={url} download
@@ -1128,7 +1132,7 @@ function InternalTab({
   const renderLeveledSection = (title: string, optionType: string, exportable = false) => {
     const sectionKey = optionType;
     const isOpen = expandedSections.has(sectionKey);
-    const projectLevels = levels.filter((l) => optionType === "panel" ? l.panelCount > 0 : optionType === "column" ? l.columnCount > 0 : false).map((l) => l.name);
+    const projectLevels = levels.filter((l) => optionType === "panel" ? l.panelCount > 0 : optionType === "column" ? l.columnCount > 0 : true).map((l) => l.name);
     const extraLevels = [...new Set(allDrawings.filter((d) => d.optionType === optionType && d.level).map((d) => d.level as string))].filter((l) => !projectLevels.includes(l));
     const allLevels = [...projectLevels, ...extraLevels];
     const totalFiles = allDrawings.filter((d) => d.optionType === optionType).length;
@@ -1189,6 +1193,125 @@ function InternalTab({
                       : <div>{[...drawingMap.entries()].map(([name, subs]) =>
                         <DrawingSlot key={name} drawingName={name} subs={subs} histKey={folderKey} />
                       )}</div>
+                  )}
+                </div>
+              );
+            })}</div>
+        )}
+      </div>
+    );
+  };
+
+  // Shop Drawing parent — groups Panel, Column, Beam as sub-sections
+  const renderMarkingPlanSection = () => {
+    const sectionKey = "marking_plan";
+    const isOpen = expandedSections.has(sectionKey);
+    const projectLevelNames = levels.map((l) => l.name);
+    const extraLevels = [...new Set(allDrawings.filter((d) => d.optionType === "marking_plan" && d.level).map((d) => d.level as string))].filter((l) => !projectLevelNames.includes(l));
+    const allLevels = [...projectLevelNames, ...extraLevels];
+    const totalFiles = allDrawings.filter((d) => d.optionType === "marking_plan").length;
+    const MP_SUBFOLDERS = [
+      { key: "mp" as const, label: "Marking Plan" },
+      { key: "dowel" as const, label: "Dowel Plan" },
+      { key: "bracing" as const, label: "Bracing Plan" },
+      { key: "halfen" as const, label: "Halfen" },
+    ];
+    const groupForMPSub = (level: string, subfolder: "mp" | "dowel" | "bracing" | "halfen") => {
+      const q = search.toLowerCase().trim();
+      const relevant = allDrawings.filter((d) => {
+        if (d.optionType !== "marking_plan" || d.level !== level) return false;
+        if (q && !d.drawingName.toLowerCase().includes(q) && !(d.originalFilename ?? "").toLowerCase().includes(q)) return false;
+        const lower = d.drawingName.toLowerCase();
+        if (subfolder === "dowel") return lower.includes("dowel");
+        if (subfolder === "bracing") return lower.includes("bracing");
+        if (subfolder === "halfen") return lower.includes("halfen");
+        return !lower.includes("dowel") && !lower.includes("bracing") && !lower.includes("halfen");
+      });
+      const map = new Map<string, Submission[]>();
+      for (const d of relevant) {
+        if (!map.has(d.drawingName)) map.set(d.drawingName, []);
+        map.get(d.drawingName)!.push(d);
+      }
+      for (const arr of map.values())
+        arr.sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
+      return map;
+    };
+    return (
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 bg-slate-50 cursor-pointer hover:bg-slate-100 transition select-none"
+          onClick={() => toggleSection(sectionKey)}>
+          <h3 className="font-semibold text-slate-700 text-sm flex items-center gap-2">
+            <span className="text-slate-400 flex items-center">{isOpen ? <IconChevronDown /> : <IconChevronRight />}</span>
+            <span className="w-1 h-4 bg-blue-400 rounded-full inline-block" />
+            Marking Plan
+            <span className="text-xs text-slate-400 font-normal">({totalFiles})</span>
+          </h3>
+          {canEdit && (
+            <button onClick={(e) => { e.stopPropagation(); setUploadSlot({ optionType: "marking_plan", label: "Marking Plan" }); }}
+              className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2.5 py-1 rounded-lg transition">
+              Upload
+            </button>
+          )}
+        </div>
+        {isOpen && (
+          allLevels.length === 0
+            ? <p className="text-sm text-slate-400 px-4 py-5 text-center">No levels defined — use Upload to add files</p>
+            : <div>{allLevels.map((level) => {
+              const folderKey = `marking_plan:${level}`;
+              const isFolderOpen = expandedFolders.has(folderKey);
+              const folderFileCount = allDrawings.filter((d) => d.optionType === "marking_plan" && d.level === level).length;
+              return (
+                <div key={level} className="border-b border-slate-100 last:border-b-0">
+                  <div className="flex items-center justify-between px-4 py-2 bg-blue-50/40 cursor-pointer hover:bg-blue-50/70 transition select-none"
+                    onClick={() => toggleFolder(folderKey)}>
+                    <span className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+                      <span className="text-slate-500 flex items-center">{isFolderOpen ? <IconChevronDown /> : <IconChevronRight />}</span>
+                      <IconFolder />
+                      {level}
+                      <span className="font-normal text-slate-400 ml-1">({folderFileCount})</span>
+                    </span>
+                    {canEdit && (
+                      <button onClick={(e) => { e.stopPropagation(); setUploadSlot({ optionType: "marking_plan", level, label: `Marking Plan ${level}` }); }}
+                        className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
+                        Upload
+                      </button>
+                    )}
+                  </div>
+                  {isFolderOpen && (
+                    <div className="ml-4">
+                      {MP_SUBFOLDERS.map(({ key, label }) => {
+                        const subKey = `mp_sub:${level}:${key}`;
+                        const isSubOpen = expandedFolders.has(subKey);
+                        const subMap = groupForMPSub(level, key);
+                        const subCount = [...subMap.values()].reduce((n, a) => n + a.length, 0);
+                        return (
+                          <div key={key} className="border-b border-slate-100 last:border-b-0">
+                            <div className="flex items-center justify-between px-4 py-1.5 bg-slate-50/80 cursor-pointer hover:bg-slate-100/80 transition select-none"
+                              onClick={() => toggleFolder(subKey)}>
+                              <span className="text-xs text-slate-500 flex items-center gap-1.5">
+                                <span className="text-slate-400 flex items-center">{isSubOpen ? <IconChevronDown /> : <IconChevronRight />}</span>
+                                <IconFolder />
+                                {label}
+                                <span className="font-normal text-slate-400 ml-1">({subCount})</span>
+                              </span>
+                              {canEdit && (
+                                <button onClick={(e) => { e.stopPropagation(); setUploadSlot({ optionType: "marking_plan", level, label: `Marking Plan ${level}` }); }}
+                                  className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
+                                  Upload
+                                </button>
+                              )}
+                            </div>
+                            {isSubOpen && (
+                              subMap.size === 0
+                                ? <p className="text-xs text-slate-400 px-4 py-3 text-center">No files yet</p>
+                                : <div>{[...subMap.entries()].map(([name, subs]) =>
+                                  <DrawingSlot key={name} drawingName={name} subs={subs} histKey={subKey} />
+                                )}</div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
               );
@@ -1308,7 +1431,7 @@ function InternalTab({
       ) : (
         <div className="space-y-3">
           {renderFlatSection("Elevation", "elevation")}
-          {renderLeveledSection("Marking Plan", "marking_plan")}
+          {renderMarkingPlanSection()}
           {renderFlatSection("Connection Detail", "connection_detail")}
           {renderShopDrawingParent()}
         </div>
@@ -1357,18 +1480,19 @@ interface SubmitItem {
   id: string;
   optionType: string;
   level: string;
+  zone: string;
   revision: string;
   status: "IFA" | "IFC";
   files: { id: string; file: File; drawingName: string }[];
 }
 
 const SUBMIT_TYPES = [
-  { value: "elevation", label: "Elevation", hasLevel: false },
-  { value: "marking_plan", label: "Marking Plan", hasLevel: true },
-  { value: "connection_detail", label: "Connection Detail", hasLevel: false },
-  { value: "panel", label: "Shop Drawing - Panel", hasLevel: true },
-  { value: "column", label: "Shop Drawing - Column", hasLevel: true },
-  { value: "beam", label: "Shop Drawing - Beam", hasLevel: true },
+  { value: "elevation", label: "Elevation", hasLevel: false, hasZone: false },
+  { value: "marking_plan", label: "Marking Plan", hasLevel: true, hasZone: false },
+  { value: "connection_detail", label: "Connection Detail", hasLevel: false, hasZone: false },
+  { value: "panel", label: "Shop Drawing - Panel", hasLevel: true, hasZone: true },
+  { value: "column", label: "Shop Drawing - Column", hasLevel: true, hasZone: true },
+  { value: "beam", label: "Shop Drawing - Beam", hasLevel: true, hasZone: true },
 ];
 
 interface SubmitFileMeta {
@@ -1389,6 +1513,9 @@ interface SubmitHistoryRecord {
   filesJson: SubmitFileMeta[];
   submissionIds: number[];
   zipRelPath: string | null;
+  rejectMessage?: string | null;
+  rejectFilePath?: string | null;
+  rejectFilename?: string | null;
 }
 
 interface TempSubmitRecord {
@@ -1403,15 +1530,17 @@ interface TempSubmitRecord {
 function SubmitTab({
   projectId,
   isAdmin,
+  canEdit,
   onSuccess,
   onSwitchInternal: _onSwitchInternal,
 }: {
   projectId: number;
   isAdmin: boolean;
+  canEdit: boolean;
   onSuccess: () => void;
   onSwitchInternal: () => void;
 }) {
-  const mkItem = (): SubmitItem => ({ id: Math.random().toString(36).slice(2), optionType: "elevation", level: "", revision: "", status: "IFA", files: [] });
+  const mkItem = (): SubmitItem => ({ id: Math.random().toString(36).slice(2), optionType: "elevation", level: "", zone: "", revision: "", status: "IFA", files: [] });
   const [items, setItems] = useState<SubmitItem[]>([mkItem()]);
   const [submitting, setSubmitting] = useState(false);
   const [submitInfo, setSubmitInfo] = useState("");
@@ -1425,6 +1554,11 @@ function SubmitTab({
   const [viewRequestId, setViewRequestId] = useState<number | null>(null);
   const [previewTempUrl, setPreviewTempUrl]   = useState<string | null>(null);
   const [previewTempName, setPreviewTempName] = useState("");
+  // Reject modal state
+  const [rejectModalReqId, setRejectModalReqId] = useState<number | null>(null);
+  const [rejectMsg, setRejectMsg] = useState("");
+  const [rejectFile, setRejectFile] = useState<File | null>(null);
+  const [rejectLoading, setRejectLoading] = useState(false);
 
   // Default package name: mm_dd_yy_Status Type [Level]
   const defaultPackageName = useMemo(() => {
@@ -1435,7 +1569,7 @@ function SubmitTab({
     const yy = String(now.getFullYear()).slice(-2);
     const typeLabel = SUBMIT_TYPES.find((t) => t.value === first.optionType)?.label ?? first.optionType;
     const levelPart = first.level.trim() ? ` ${first.level.trim()}` : "";
-    return `${mm}_${dd}_${yy}_${first.status} ${typeLabel}${levelPart}`;
+    return `${mm}${dd}${yy}_${first.status} ${typeLabel}${levelPart}`;
   }, [items]);
 
   // Load submit history from API
@@ -1450,9 +1584,9 @@ function SubmitTab({
 
   useEffect(() => { refreshHistory(); }, [refreshHistory]);
 
-  // Load wait list (admin only)
+  // Load wait list (admin or editor)
   const fetchWaitList = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!isAdmin && !canEdit) return;
     setWaitListLoading(true);
     const res = await fetch(`/api/projects/${projectId}/temp-submit`);
     if (res.ok) {
@@ -1460,9 +1594,14 @@ function SubmitTab({
       setWaitList(json.data ?? []);
     }
     setWaitListLoading(false);
-  }, [isAdmin, projectId]);
+  }, [isAdmin, canEdit, projectId]);
 
-  useEffect(() => { fetchWaitList(); }, [fetchWaitList]);
+  useEffect(() => {
+    fetchWaitList();
+    const histInterval = setInterval(refreshHistory, 30000);
+    const waitInterval = setInterval(fetchWaitList, 15000);
+    return () => { clearInterval(histInterval); clearInterval(waitInterval); };
+  }, [fetchWaitList, refreshHistory]);
 
   const updateItem = (id: string, upd: Partial<SubmitItem>) =>
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...upd } : it)));
@@ -1524,6 +1663,7 @@ function SubmitTab({
         fd.append(`revision_${fileIndex}`, it.revision.trim().toUpperCase());
         fd.append(`status_${fileIndex}`, it.status);
         if (it.level.trim()) fd.append(`level_${fileIndex}`, it.level.trim());
+        if (it.zone.trim()) fd.append(`zone_${fileIndex}`, it.zone.trim());
         fileIndex++;
       }
     }
@@ -1559,6 +1699,7 @@ function SubmitTab({
           fd.append("optionType", it.optionType);
           fd.append("revision", revision);
           if (it.level.trim()) fd.append("level", it.level.trim());
+          if (it.zone.trim()) fd.append("zone", it.zone.trim());
           fd.append("status", it.status);
           fd.append("file", fe.file);
           if (overwrite) fd.append("overwrite", "true");
@@ -1602,19 +1743,40 @@ function SubmitTab({
     if (fail > 0) toast(`${fail} upload(s) failed`, "error");
   };
 
-  // Admin: approve or reject a queued temp submission
-  const processRequest = async (reqId: number, action: "approve" | "reject") => {
-    if (!confirm(action === "approve" ? "Submit this request to Internal?" : "Reject this request (mark as Re-work)?")) return;
-    const res = await fetch(`/api/projects/${projectId}/temp-submit/${reqId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action }),
-    });
+  // Admin: approve a queued temp submission
+  const approveRequest = async (reqId: number) => {
+    if (!confirm("Submit this request to Internal?")) return;
+    const fd = new FormData();
+    fd.append("action", "approve");
+    const res = await fetch(`/api/projects/${projectId}/temp-submit/${reqId}`, { method: "PATCH", body: fd });
     if (res.ok) {
-      toast(action === "approve" ? "Request submitted successfully!" : "Request rejected (Re-work)", action === "approve" ? "success" : "error");
+      toast("Request submitted successfully!", "success");
       fetchWaitList();
       refreshHistory();
-      if (action === "approve") onSuccess();
+      onSuccess();
+    } else {
+      const json = await res.json();
+      toast(json.message ?? "Operation failed", "error");
+    }
+  };
+
+  // Admin: confirm reject after modal input
+  const confirmReject = async () => {
+    if (!rejectModalReqId) return;
+    setRejectLoading(true);
+    const fd = new FormData();
+    fd.append("action", "reject");
+    if (rejectMsg.trim()) fd.append("rejectMessage", rejectMsg.trim());
+    if (rejectFile) fd.append("rejectFile", rejectFile);
+    const res = await fetch(`/api/projects/${projectId}/temp-submit/${rejectModalReqId}`, { method: "PATCH", body: fd });
+    setRejectLoading(false);
+    if (res.ok) {
+      toast("Request rejected (Re-work)", "error");
+      setRejectModalReqId(null);
+      setRejectMsg("");
+      setRejectFile(null);
+      fetchWaitList();
+      refreshHistory();
     } else {
       const json = await res.json();
       toast(json.message ?? "Operation failed", "error");
@@ -1659,6 +1821,15 @@ function SubmitTab({
                     <label className="block text-xs font-medium text-slate-600 mb-1">Level <span className="text-red-500">*</span></label>
                     <input type="text" value={it.level} onChange={(e) => updateItem(it.id, { level: e.target.value })}
                       placeholder="e.g. L1, L2..."
+                      className="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                )}
+                {/* Zone/Pour — shown only for panel, column, beam */}
+                {typeConf?.hasZone && (
+                  <div className="flex-1 min-w-[110px]">
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Zone / Pour</label>
+                    <input type="text" value={it.zone} onChange={(e) => updateItem(it.id, { zone: e.target.value })}
+                      placeholder="e.g. Z1, Pour 2..."
                       className="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
                   </div>
                 )}
@@ -1814,6 +1985,23 @@ function SubmitTab({
                   </div>
                   {isExpanded && (
                     <div className="border-t border-slate-100">
+                      {entry.status === "rejected" && (entry.rejectMessage || entry.rejectFilePath) && (
+                        <div className="px-4 py-3 bg-orange-50 border-b border-orange-100 flex flex-wrap items-start gap-4">
+                          {entry.rejectMessage && (
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-medium text-orange-700 mb-0.5">Reject note:</p>
+                              <p className="text-xs text-orange-600 whitespace-pre-wrap">{entry.rejectMessage}</p>
+                            </div>
+                          )}
+                          {entry.rejectFilePath && entry.rejectFilename && (
+                            <a href={`/api/files/${projectId}/${entry.rejectFilePath.replace(`projects/${projectId}/`, "")}`}
+                              download={entry.rejectFilename}
+                              className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2.5 py-1 rounded-lg transition flex items-center gap-1 shrink-0">
+                              <IconDownload /><span>{entry.rejectFilename}</span>
+                            </a>
+                          )}
+                        </div>
+                      )}
                       <table className="w-full text-xs">
                         <thead>
                           <tr className="bg-slate-50 border-b border-slate-100">
@@ -1847,8 +2035,8 @@ function SubmitTab({
       </div>
       </div>{/* end left column */}
 
-      {/* Right: Wait Submit List (Admin only) */}
-      {isAdmin && (
+      {/* Right: Wait Submit List (admin or editor) */}
+      {(isAdmin || canEdit) && (
         <div className="w-80 shrink-0">
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden sticky top-6">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
@@ -1882,14 +2070,16 @@ function SubmitTab({
                       {(req.filesJson as SubmitFileMeta[]).length} file(s) &mdash; <span className="text-blue-500">click to review</span>
                     </p>
                     <div className="flex gap-2 mt-2">
-                      <button onClick={(e) => { e.stopPropagation(); processRequest(req.id, "approve"); }}
-                        className="flex-1 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium py-1.5 rounded-lg transition">
-                        Submit
-                      </button>
-                      <button onClick={(e) => { e.stopPropagation(); processRequest(req.id, "reject"); }}
-                        className="flex-1 text-xs bg-white border border-red-300 text-red-600 hover:bg-red-50 font-medium py-1.5 rounded-lg transition">
-                        Reject
-                      </button>
+                      {isAdmin && (<>
+                        <button onClick={(e) => { e.stopPropagation(); approveRequest(req.id); }}
+                          className="flex-1 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium py-1.5 rounded-lg transition">
+                          Submit
+                        </button>
+                        <button onClick={(e) => { e.stopPropagation(); setRejectModalReqId(req.id); setRejectMsg(""); setRejectFile(null); }}
+                          className="flex-1 text-xs bg-white border border-red-300 text-red-600 hover:bg-red-50 font-medium py-1.5 rounded-lg transition">
+                          Reject
+                        </button>
+                      </>)}
                       <button onClick={(e) => { e.stopPropagation(); cancelRequest(req.id); }}
                         className="text-xs text-slate-400 hover:text-slate-600 border border-slate-200 hover:bg-slate-50 px-2 py-1.5 rounded-lg transition" title="Cancel">
                         &#x2715;
@@ -1899,6 +2089,54 @@ function SubmitTab({
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Reject Modal */}
+      {rejectModalReqId !== null && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+          onClick={() => { if (!rejectLoading) { setRejectModalReqId(null); setRejectMsg(""); setRejectFile(null); } }}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <h2 className="font-semibold text-slate-800">Reject Request</h2>
+              <button onClick={() => { setRejectModalReqId(null); setRejectMsg(""); setRejectFile(null); }}
+                className="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+            </div>
+            <div className="px-6 py-5 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Message to editor <span className="text-slate-400 font-normal">(optional)</span></label>
+                <textarea value={rejectMsg} onChange={(e) => setRejectMsg(e.target.value)} rows={3}
+                  placeholder="Explain what needs to be corrected..."
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 resize-none" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Attach file <span className="text-slate-400 font-normal">(optional)</span></label>
+                {rejectFile ? (
+                  <div className="flex items-center gap-2 text-sm text-slate-600 border border-slate-200 rounded-lg px-3 py-2">
+                    <span className="flex-1 truncate">{rejectFile.name}</span>
+                    <button onClick={() => setRejectFile(null)} className="text-red-400 hover:text-red-600 shrink-0">&times;</button>
+                  </div>
+                ) : (
+                  <label className="inline-flex items-center gap-2 cursor-pointer text-sm text-blue-600 border border-blue-200 hover:bg-blue-50 px-3 py-2 rounded-lg transition">
+                    <span>Choose file...</span>
+                    <input type="file" accept=".pdf,.dwg,.dxf,.doc,.docx,.xlsx" className="hidden"
+                      onChange={(e) => setRejectFile(e.target.files?.[0] ?? null)} />
+                  </label>
+                )}
+              </div>
+            </div>
+            <div className="px-6 py-4 border-t border-slate-200 flex justify-end gap-3 bg-slate-50 rounded-b-2xl">
+              <button onClick={() => { setRejectModalReqId(null); setRejectMsg(""); setRejectFile(null); }}
+                disabled={rejectLoading}
+                className="px-4 py-2 text-sm text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-100 transition disabled:opacity-50">
+                Cancel
+              </button>
+              <button onClick={confirmReject} disabled={rejectLoading}
+                className="px-5 py-2 text-sm font-semibold text-white bg-red-500 hover:bg-red-600 rounded-lg transition disabled:opacity-50">
+                {rejectLoading ? "Rejecting..." : "Confirm Reject"}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1989,14 +2227,16 @@ function SubmitTab({
                     className="text-xs border border-slate-300 text-slate-600 hover:bg-slate-100 font-medium px-4 py-2 rounded-lg transition">
                     Cancel Request
                   </button>
-                  <button onClick={() => { setViewRequestId(null); processRequest(req.id, "reject"); }}
-                    className="text-xs border border-red-300 text-red-600 hover:bg-red-50 font-medium px-4 py-2 rounded-lg transition">
-                    Reject (Re-work)
-                  </button>
-                  <button onClick={() => { setViewRequestId(null); processRequest(req.id, "approve"); }}
-                    className="text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2 rounded-lg transition">
-                    Submit to Internal
-                  </button>
+                  {isAdmin && (<>
+                    <button onClick={() => { setViewRequestId(null); setRejectModalReqId(req.id); setRejectMsg(""); setRejectFile(null); }}
+                      className="text-xs border border-red-300 text-red-600 hover:bg-red-50 font-medium px-4 py-2 rounded-lg transition">
+                      Reject (Re-work)
+                    </button>
+                    <button onClick={() => { setViewRequestId(null); approveRequest(req.id); }}
+                      className="text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2 rounded-lg transition">
+                      Submit to Internal
+                    </button>
+                  </>)}
                 </div>
               </div>
             </div>
@@ -2285,27 +2525,18 @@ function DashboardTab({
     );
   }, [searchQuery, drawings]);
 
-  const getMarkingPlanRev = (levelName: string, keyword: string, excludeKeywords: string[] = []) => {
-    const matches = drawings.filter(
-      (d) =>
-        d.optionType === "marking_plan" &&
-        d.level === levelName &&
-        d.drawingName.toLowerCase().includes(keyword.toLowerCase()) &&
-        !excludeKeywords.some((ex) => d.drawingName.toLowerCase().includes(ex.toLowerCase()))
-    );
-    if (matches.length === 0) return null;
-    const latest = [...matches].sort(
-      (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
-    )[0];
-    return { rev: latest.revision, status: latest.status };
+  const getMarkingPlanCount = (levelName: string, subfolder: "mp" | "dowel" | "bracing" | "halfen"): number => {
+    return drawings.filter((d) => {
+      if (d.optionType !== "marking_plan" || d.level !== levelName) return false;
+      const filename = (d.originalFilename ?? d.filePath).toLowerCase();
+      if (filename.endsWith(".dwg")) return false;
+      const lower = d.drawingName.toLowerCase();
+      if (subfolder === "dowel") return lower.includes("dowel");
+      if (subfolder === "bracing") return lower.includes("bracing");
+      if (subfolder === "halfen") return lower.includes("halfen");
+      return !lower.includes("dowel") && !lower.includes("bracing") && !lower.includes("halfen");
+    }).length;
   };
-
-  const RevCell = ({ info }: { info: { rev: string; status: string } | null }) =>
-    info ? (
-      <span className={`px-1.5 py-0.5 rounded font-mono font-semibold text-xs ${info.status === "IFC" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
-        {info.rev}
-      </span>
-    ) : <span className="text-slate-300 text-sm">—</span>;
 
   return (
     <div className="space-y-6">
@@ -2473,10 +2704,10 @@ function DashboardTab({
               <tbody className="divide-y divide-slate-100">
                 {sortedLevels.map((level) => {
                   const ls = levelStats.find((l) => l.level === level.name);
-                  const dowel   = getMarkingPlanRev(level.name, "dowel");
-                  const bracing = getMarkingPlanRev(level.name, "bracing");
-                  const halfen  = getMarkingPlanRev(level.name, "halfen");
-                  const mp      = getMarkingPlanRev(level.name, "marking", ["dowel", "bracing"]);
+                  const dowel   = getMarkingPlanCount(level.name, "dowel");
+                  const bracing = getMarkingPlanCount(level.name, "bracing");
+                  const halfen  = getMarkingPlanCount(level.name, "halfen");
+                  const mp      = getMarkingPlanCount(level.name, "mp");
                   return (
                     <tr key={level.id} className="hover:bg-slate-50">
                       <td className="px-4 py-2.5 font-semibold text-slate-700 whitespace-nowrap">{level.name}</td>
@@ -2486,10 +2717,10 @@ function DashboardTab({
                       <td className="px-3 py-2.5 text-center text-slate-600 border-l border-slate-100">{level.columnCount > 0 ? level.columnCount : <span className="text-slate-300">—</span>}</td>
                       <td className="px-3 py-2.5 text-center font-semibold text-red-600">{ls && ls.ifaColumn > 0 ? ls.ifaColumn : <span className="text-slate-300">—</span>}</td>
                       <td className="px-3 py-2.5 text-center font-semibold text-green-600">{ls && ls.ifcColumn > 0 ? ls.ifcColumn : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-3 py-2.5 text-center border-l border-slate-100"><RevCell info={dowel} /></td>
-                      <td className="px-3 py-2.5 text-center border-l border-slate-100"><RevCell info={bracing} /></td>
-                      <td className="px-3 py-2.5 text-center border-l border-slate-100"><RevCell info={halfen} /></td>
-                      <td className="px-3 py-2.5 text-center border-l border-slate-100"><RevCell info={mp} /></td>
+                      <td className="px-3 py-2.5 text-center border-l border-slate-100">{dowel > 0 ? <span className="font-semibold text-slate-700">{dowel}</span> : <span className="text-slate-300">—</span>}</td>
+                      <td className="px-3 py-2.5 text-center border-l border-slate-100">{bracing > 0 ? <span className="font-semibold text-slate-700">{bracing}</span> : <span className="text-slate-300">—</span>}</td>
+                      <td className="px-3 py-2.5 text-center border-l border-slate-100">{halfen > 0 ? <span className="font-semibold text-slate-700">{halfen}</span> : <span className="text-slate-300">—</span>}</td>
+                      <td className="px-3 py-2.5 text-center border-l border-slate-100">{mp > 0 ? <span className="font-semibold text-slate-700">{mp}</span> : <span className="text-slate-300">—</span>}</td>
                     </tr>
                   );
                 })}
@@ -3333,8 +3564,8 @@ export default function ProjectDetailPage() {
   const [tab, setTab] = useState<Tab>("dashboard");
   const [myRole, setMyRole] = useState<string>("");
 
-  const fetchAll = useCallback(async () => {
-    setLoading(true);
+  const fetchAll = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     const [projRes, drawRes, statsRes] = await Promise.all([
       fetch(`/api/projects/${projectId}`),
       fetch(`/api/projects/${projectId}/drawings`),
@@ -3348,11 +3579,15 @@ export default function ProjectDetailPage() {
     if (projRes.ok) setProject(projJson.data);
     if (drawRes.ok) setDrawings(drawJson.data);
     if (statsRes.ok) setStats(statsJson.data);
-    setLoading(false);
+    if (!silent) setLoading(false);
   }, [projectId]);
 
   useEffect(() => {
-    if (projectId) fetchAll();
+    if (projectId) {
+      fetchAll();
+      const interval = setInterval(() => fetchAll(true), 60000);
+      return () => clearInterval(interval);
+    }
   }, [projectId, fetchAll]);
 
   useEffect(() => {
@@ -3492,7 +3727,7 @@ export default function ProjectDetailPage() {
           )}
 
           {tab === "submit" && canEdit && (
-            <SubmitTab projectId={projectId} isAdmin={isAdmin} onSuccess={fetchAll} onSwitchInternal={() => setTab("internal")} />
+            <SubmitTab projectId={projectId} isAdmin={isAdmin} canEdit={canEdit} onSuccess={fetchAll} onSwitchInternal={() => setTab("internal")} />
           )}
 
           {tab === "compare" && (

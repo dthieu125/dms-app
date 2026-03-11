@@ -61,5 +61,16 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     include: { user: { select: { id: true, name: true, email: true } } },
   });
 
+  // Notify added member
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true } });
+  await prisma.notification.create({
+    data: {
+      userId,
+      projectId,
+      type: "member_added",
+      message: `You were added to project "${project?.name ?? projectId}" as ${role}.`,
+    },
+  });
+
   return created(member);
 }
