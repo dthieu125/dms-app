@@ -620,13 +620,23 @@ function ExternalTab({ projectId, canEdit }: { projectId: number; canEdit: boole
                       loading && subDocs.length === 0 ? (
                         <div className="px-4 py-3 text-xs text-slate-400 border-t border-slate-100">Loadingâ...</div>
                       ) : subDocs.length > 0 ? (
-                        <div className="divide-y divide-slate-50 border-t border-slate-100">
+                        <div className="border-t border-slate-100">
+                          {/* Unified table header */}
+                          <div className="grid grid-cols-[minmax(0,1fr)_52px_60px_minmax(0,160px)_auto] px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wider select-none">
+                            <span>File Name</span>
+                            <span className="text-center">Status</span>
+                            <span className="text-center">Revision</span>
+                            <span>Uploaded by · Date</span>
+                            <span />
+                          </div>
                           {subDocs.map((doc) => {
                             const docUrl = fileUrl(projectId, doc.filePath);
                             const docFilename = doc.originalFilename ?? doc.name;
                             return (
-                              <div key={doc.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,140px)_auto] items-center px-3 py-1.5 hover:bg-slate-50 border-t border-slate-100 text-xs">
+                              <div key={doc.id} className="grid grid-cols-[minmax(0,1fr)_52px_60px_minmax(0,160px)_auto] items-center px-3 py-1.5 hover:bg-slate-50 border-t border-slate-100 text-xs">
                                 <span className="font-medium text-slate-700 truncate pr-2" title={docFilename}>{docFilename}</span>
+                                <span className="text-slate-400 text-center">—</span>
+                                <span className="text-slate-500 text-center font-mono">{doc.revision ? `Rev ${doc.revision}` : "—"}</span>
                                 <span className="text-slate-400 truncate">{doc.uploader.name} · {new Date(doc.uploadedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</span>
                                 <div className="flex items-center gap-1 shrink-0 justify-end">
                                   <button
@@ -964,6 +974,7 @@ function InternalTab({
     setExpandedSections((prev) => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n; });
 
   const openCompare = (drawingName: string) => {
+    // Only compare PDF files of the same drawing name
     const subs = allDrawings
       .filter((d) => d.drawingName === drawingName && d.filePath.toLowerCase().endsWith(".pdf"))
       .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
@@ -976,17 +987,29 @@ function InternalTab({
     });
   };
 
-  const groupForSlot = (optionType: string, level?: string): Map<string, Submission[]> => {
+  // Returns a file extension from a path (lower-case, no dot)
+  const getFileExt = (path: string) => (path.split(".").pop() ?? "").toLowerCase();
+  // Group key: drawingName|ext — files with same name but different format are separate entries
+  const fileGroupKey = (d: Submission) => `${d.drawingName}|${getFileExt(d.filePath)}`;
+
+  // zone: undefined = no zone filter; null = only files WITHOUT zone; string = only files WITH that zone
+  const groupForSlot = (optionType: string, level?: string, zone?: string | null): Map<string, Submission[]> => {
     const q = search.toLowerCase().trim();
-    const relevant = allDrawings.filter(
-      (d) => d.optionType === optionType &&
-        (level !== undefined ? d.level === level : !d.level || d.level === null) &&
-        (!q || d.drawingName.toLowerCase().includes(q) || (d.level ?? "").toLowerCase().includes(q))
-    );
+    const relevant = allDrawings.filter((d) => {
+      if (d.optionType !== optionType) return false;
+      if (level !== undefined && d.level !== level) return false;
+      if (zone !== undefined) {
+        if (zone === null) { if (d.zone) return false; }
+        else { if (d.zone !== zone) return false; }
+      }
+      if (q && !d.drawingName.toLowerCase().includes(q) && !(d.level ?? "").toLowerCase().includes(q) && !(d.originalFilename ?? "").toLowerCase().includes(q)) return false;
+      return true;
+    });
     const map = new Map<string, Submission[]>();
     for (const d of relevant) {
-      if (!map.has(d.drawingName)) map.set(d.drawingName, []);
-      map.get(d.drawingName)!.push(d);
+      const key = fileGroupKey(d);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(d);
     }
     for (const arr of map.values())
       arr.sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
@@ -1038,14 +1061,19 @@ function InternalTab({
   const FileRow = ({ sub, allSubs, isBackup }: { sub: Submission; allSubs: Submission[]; isBackup?: boolean }) => {
     const url = fileUrl(sub.projectId, sub.filePath);
     const fname = sub.originalFilename ?? sub.drawingName;
-    const hasPDFHistory = allSubs.filter((s) => s.filePath.toLowerCase().endsWith(".pdf")).length >= 2;
+    const ext = (sub.filePath.split(".").pop() ?? "").toUpperCase();
+    // PDF compare only works for same drawingName + PDF ext
+    const pdfSiblings = allSubs.filter((s) => s.filePath.toLowerCase().endsWith(".pdf") && s.drawingName === sub.drawingName);
+    const hasPDFHistory = pdfSiblings.length >= 2;
     return (
-      <div className={`grid grid-cols-[minmax(0,1fr)_52px_52px_minmax(0,160px)_auto] items-center px-3 py-1.5 hover:bg-slate-50 border-b border-slate-100 last:border-b-0 transition text-xs ${isBackup ? "bg-amber-50/30" : ""}`}>
+      <div className={`grid grid-cols-[minmax(0,1fr)_52px_60px_minmax(0,160px)_auto] items-center px-3 py-1.5 hover:bg-slate-50 border-b border-slate-100 last:border-b-0 transition text-xs ${isBackup ? "bg-amber-50/30" : ""}`}>
         <span className="font-medium text-slate-700 truncate pr-2" title={fname}>
-          {fname}{isBackup && <span className="ml-1.5 px-1 py-0.5 bg-amber-100 text-amber-600 rounded font-medium">backup</span>}
+          {fname}
+          {isBackup && <span className="ml-1.5 px-1 py-0.5 bg-amber-100 text-amber-600 rounded font-medium">backup</span>}
+          {ext && ext !== fname.split(".").pop()?.toUpperCase() && <span className="ml-1 text-slate-400 font-normal">.{ext.toLowerCase()}</span>}
         </span>
         <span className={`px-1.5 py-0.5 rounded font-medium text-center ${STATUS_COLORS_SHARED[sub.status] ?? ""}`}>{sub.status}</span>
-        <span className="text-slate-400 text-center">Rev {sub.revision}</span>
+        <span className="text-slate-500 text-center font-mono">Rev {sub.revision}</span>
         <span className="text-slate-400 truncate">{sub.submitter.name} · {formatDate(sub.submittedAt)}</span>
         <div className="flex items-center gap-0.5 justify-end">
           <button onClick={() => { setPreviewUrl(url); setPreviewName(fname); }}
@@ -1068,6 +1096,17 @@ function InternalTab({
       </div>
     );
   };
+
+  // Unified file table header — same columns used everywhere
+  const FileTableHeader = () => (
+    <div className="grid grid-cols-[minmax(0,1fr)_52px_60px_minmax(0,160px)_auto] px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wider select-none">
+      <span>File Name</span>
+      <span className="text-center">Status</span>
+      <span className="text-center">Revision</span>
+      <span>Uploaded by · Date</span>
+      <span />
+    </div>
+  );
 
   const DrawingSlot = ({ drawingName, subs, histKey }: { drawingName: string; subs: Submission[]; histKey: string }) => {
     const latest = subs[0];
@@ -1120,7 +1159,9 @@ function InternalTab({
         {isOpen && (
           drawingMap.size === 0
             ? <p className="text-sm text-slate-400 px-4 py-5 text-center">No files yet</p>
-            : <div>{[...drawingMap.entries()].map(([name, subs]) =>
+            : <div>
+                <FileTableHeader />
+                {[...drawingMap.entries()].map(([name, subs]) =>
               <DrawingSlot key={name} drawingName={name} subs={subs} histKey={optionType} />
             )}</div>
         )}
@@ -1190,9 +1231,11 @@ function InternalTab({
                   {isFolderOpen && (
                     drawingMap.size === 0
                       ? <p className="text-sm text-slate-400 px-4 py-4 text-center">No files yet</p>
-                      : <div>{[...drawingMap.entries()].map(([name, subs]) =>
-                        <DrawingSlot key={name} drawingName={name} subs={subs} histKey={folderKey} />
-                      )}</div>
+                      : <div>
+                          <FileTableHeader />
+                          {[...drawingMap.entries()].map(([name, subs]) =>
+                          <DrawingSlot key={name} drawingName={name} subs={subs} histKey={folderKey} />
+                        )}</div>
                   )}
                 </div>
               );
@@ -1229,8 +1272,9 @@ function InternalTab({
       });
       const map = new Map<string, Submission[]>();
       for (const d of relevant) {
-        if (!map.has(d.drawingName)) map.set(d.drawingName, []);
-        map.get(d.drawingName)!.push(d);
+        const key = `${d.drawingName}|${(d.filePath.split(".").pop() ?? "").toLowerCase()}`;
+        if (!map.has(key)) map.set(key, []);
+        map.get(key)!.push(d);
       }
       for (const arr of map.values())
         arr.sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
@@ -1304,9 +1348,11 @@ function InternalTab({
                             {isSubOpen && (
                               subMap.size === 0
                                 ? <p className="text-xs text-slate-400 px-4 py-3 text-center">No files yet</p>
-                                : <div>{[...subMap.entries()].map(([name, subs]) =>
-                                  <DrawingSlot key={name} drawingName={name} subs={subs} histKey={subKey} />
-                                )}</div>
+                                : <div>
+                                    <FileTableHeader />
+                                    {[...subMap.entries()].map(([name, subs]) =>
+                                    <DrawingSlot key={name} drawingName={name} subs={subs} histKey={subKey} />
+                                  )}</div>
                             )}
                           </div>
                         );
@@ -1376,7 +1422,6 @@ function InternalTab({
                       : <div>{allLevels.map((level) => {
                         const folderKey = `${type}:${level}`;
                         const isFolderOpen = expandedFolders.has(folderKey);
-                        const drawingMap = groupForSlot(type, level);
                         const folderCount = allDrawings.filter((d) => d.optionType === type && d.level === level).length;
                         return (
                           <div key={level} className="border-b border-slate-100 last:border-b-0 ml-4">
@@ -1395,13 +1440,69 @@ function InternalTab({
                                 </button>
                               )}
                             </div>
-                            {isFolderOpen && (
-                              drawingMap.size === 0
-                                ? <p className="text-sm text-slate-400 px-4 py-4 text-center">No files yet</p>
-                                : <div>{[...drawingMap.entries()].map(([name, subs]) =>
-                                  <DrawingSlot key={name} drawingName={name} subs={subs} histKey={folderKey} />
-                                )}</div>
-                            )}
+                            {isFolderOpen && (() => {
+                              // Check for zones in this level
+                              const zonesInLevel = [...new Set(
+                                allDrawings
+                                  .filter((d) => d.optionType === type && d.level === level && d.zone)
+                                  .map((d) => d.zone as string)
+                              )].sort();
+                              const noZoneMap = groupForSlot(type, level, null); // files without zone
+                              return (
+                                <div>
+                                  {/* Files without zone — directly under level */}
+                                  {noZoneMap.size > 0 && (
+                                    <div>
+                                      <FileTableHeader />
+                                      {[...noZoneMap.entries()].map(([name, subs]) =>
+                                        <DrawingSlot key={name} drawingName={name} subs={subs} histKey={folderKey} />
+                                      )}
+                                    </div>
+                                  )}
+                                  {/* Zone sub-folders */}
+                                  {zonesInLevel.map((zone) => {
+                                    const zoneKey = `${type}:${level}:zone:${zone}`;
+                                    const isZoneOpen = expandedFolders.has(zoneKey);
+                                    const zoneMap = groupForSlot(type, level, zone);
+                                    const zoneCount = allDrawings.filter((d) => d.optionType === type && d.level === level && d.zone === zone).length;
+                                    return (
+                                      <div key={zone} className="border-t border-slate-100 ml-4">
+                                        <div
+                                          className="flex items-center justify-between px-4 py-1.5 bg-indigo-50/40 cursor-pointer hover:bg-indigo-50/70 transition select-none"
+                                          onClick={() => toggleFolder(zoneKey)}
+                                        >
+                                          <span className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+                                            <span className="text-slate-500 flex items-center">{isZoneOpen ? <IconChevronDown /> : <IconChevronRight />}</span>
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+                                            {zone}
+                                            <span className="font-normal text-slate-400 ml-1">({zoneCount})</span>
+                                          </span>
+                                          {canEdit && (
+                                            <button onClick={(e) => { e.stopPropagation(); setUploadSlot({ optionType: type, level, label: `${sdLabels[type]} ${level} — ${zone}` }); }}
+                                              className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
+                                              Upload
+                                            </button>
+                                          )}
+                                        </div>
+                                        {isZoneOpen && (
+                                          zoneMap.size === 0
+                                            ? <p className="text-xs text-slate-400 px-4 py-3 text-center">No files</p>
+                                            : <div>
+                                                <FileTableHeader />
+                                                {[...zoneMap.entries()].map(([name, subs]) =>
+                                                  <DrawingSlot key={name} drawingName={name} subs={subs} histKey={zoneKey} />
+                                                )}
+                                              </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                  {noZoneMap.size === 0 && zonesInLevel.length === 0 && (
+                                    <p className="text-sm text-slate-400 px-4 py-4 text-center">No files yet</p>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                         );
                       })}</div>
@@ -2286,7 +2387,9 @@ function DonutChart({
   const pct = total > 0 ? Math.round((ifc / total) * 100) : 0;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col items-center">
+    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col items-center">
+      <div className="h-1.5 w-full bg-gradient-to-r from-blue-500 to-blue-400" />
+      <div className="p-5 flex flex-col items-center w-full">
       <h3 className="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-4">{title}</h3>
       <div className="relative w-28 h-28">
         <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
@@ -2332,6 +2435,7 @@ function DonutChart({
         </div>
       </div>
       <p className="mt-2 text-xs text-slate-400">Total: {total}</p>
+      </div>{/* end p-5 */}
     </div>
   );
 }
@@ -2346,97 +2450,79 @@ function BarChart({
   bars: { label: string; ifc: number; ifa: number; pending: number }[];
   barMax: number;
 }) {
-  const CHART_H = 180;
   const maxVal = barMax > 0 ? barMax : 1;
   // Y-axis ticks: 5 evenly spaced from 0 to maxVal
   const rawTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * maxVal));
-  // Deduplicate when maxVal is small
   const ticks = rawTicks.filter((v, i, arr) => arr.indexOf(v) === i);
 
   return (
-    <div className="flex flex-col gap-2 flex-1 min-w-0">
-      <h4 className="text-xs font-semibold text-slate-600 uppercase tracking-wide">{title}</h4>
-      <div className="flex gap-2">
-        {/* Y-axis */}
-        <div
-          className="flex flex-col-reverse justify-between shrink-0 w-8 text-right pr-1 pb-6"
-          style={{ height: CHART_H + 24 }}
-        >
+    <div className="flex flex-col flex-1 min-h-0 gap-2">
+      <h4 className="text-xs font-semibold text-slate-600 uppercase tracking-wide shrink-0">{title}</h4>
+      {/* Y-axis + chart + x-labels row */}
+      <div className="flex gap-2 flex-1 min-h-0 items-stretch">
+        {/* Y-axis labels — stretches to match chart height */}
+        <div className="flex flex-col-reverse justify-between shrink-0 w-8 text-right pr-1 pb-6">
           {ticks.map((t) => (
             <span key={t} className="text-[10px] text-slate-400 leading-none">{t}</span>
           ))}
         </div>
-
-        {/* Chart area */}
-        <div className="flex-1 min-w-0 relative" style={{ height: CHART_H + 24 }}>
-          {/* Horizontal gridlines */}
-          {ticks.map((t) => {
-            const btPct = maxVal > 0 ? (t / maxVal) * CHART_H : 0;
-            return (
+        {/* Chart area + X labels */}
+        <div className="flex-1 min-w-0 flex flex-col min-h-0">
+          {/* Bars + gridlines — expands to fill space */}
+          <div className="flex-1 relative min-h-[120px]">
+            {/* Horizontal gridlines at % positions */}
+            {ticks.map((t) => (
               <div
                 key={t}
                 className="absolute left-0 right-0 border-t border-slate-100"
-                style={{ bottom: btPct + 24 }}
+                style={{ bottom: `${(t / maxVal) * 100}%` }}
               />
-            );
-          })}
-          {/* X baseline */}
-          <div className="absolute left-0 right-0 border-t border-slate-300" style={{ bottom: 24 }} />
-
-          {/* Bars */}
-          <div
-            className="absolute left-0 right-0 flex items-end justify-around gap-1 px-1"
-            style={{ bottom: 24, height: CHART_H }}
-          >
-            {bars.map((b) => {
-              const ifcH = maxVal > 0 ? Math.round((b.ifc / maxVal) * CHART_H) : 0;
-              const ifaH = maxVal > 0 ? Math.round((b.ifa / maxVal) * CHART_H) : 0;
-              const pendH = maxVal > 0 ? Math.round((b.pending / maxVal) * CHART_H) : 0;
-              const total = b.ifc + b.ifa + b.pending;
-              return (
-                <div key={b.label} className="flex flex-col items-center flex-1" style={{ maxWidth: 56 }}>
-                  <div className="relative w-full" style={{ height: CHART_H }}>
+            ))}
+            {/* X baseline */}
+            <div className="absolute left-0 right-0 bottom-0 border-t border-slate-300" />
+            {/* Bars */}
+            <div className="absolute inset-0 flex items-end justify-around gap-1 px-1">
+              {bars.map((b) => {
+                const ifcPct = maxVal > 0 ? (b.ifc / maxVal) * 100 : 0;
+                const ifaPct = maxVal > 0 ? (b.ifa / maxVal) * 100 : 0;
+                const pendPct = maxVal > 0 ? (b.pending / maxVal) * 100 : 0;
+                const total = b.ifc + b.ifa + b.pending;
+                return (
+                  <div key={b.label} className="flex-1 h-full relative" style={{ maxWidth: 56 }}>
                     {/* IFC at bottom */}
-                    {ifcH > 0 && (
+                    {ifcPct > 0 && (
                       <div
-                        className="absolute bottom-0 left-0 right-0 bg-green-500 flex items-center justify-center overflow-hidden"
-                        style={{ height: ifcH }}
-                      >
-                        {ifcH >= 16 && <span className="text-white text-[10px] font-bold">{b.ifc}</span>}
-                      </div>
+                        className="absolute bottom-0 left-0 right-0 bg-green-500"
+                        style={{ height: `${ifcPct}%` }}
+                        title={`IFC: ${b.ifc}`}
+                      />
                     )}
                     {/* IFA above IFC */}
-                    {ifaH > 0 && (
+                    {ifaPct > 0 && (
                       <div
-                        className="absolute left-0 right-0 bg-red-500 flex items-center justify-center overflow-hidden"
-                        style={{ bottom: ifcH, height: ifaH }}
-                      >
-                        {ifaH >= 16 && <span className="text-white text-[10px] font-bold">{b.ifa}</span>}
-                      </div>
+                        className="absolute left-0 right-0 bg-red-500"
+                        style={{ bottom: `${ifcPct}%`, height: `${ifaPct}%` }}
+                        title={`IFA: ${b.ifa}`}
+                      />
                     )}
                     {/* Pending at top */}
-                    {pendH > 0 && (
+                    {pendPct > 0 && (
                       <div
-                        className="absolute left-0 right-0 bg-yellow-400 flex items-center justify-center overflow-hidden"
-                        style={{ bottom: ifcH + ifaH, height: pendH }}
-                      >
-                        {pendH >= 16 && <span className="text-slate-700 text-[10px] font-bold">{b.pending}</span>}
-                      </div>
+                        className="absolute left-0 right-0 bg-yellow-400"
+                        style={{ bottom: `${ifcPct + ifaPct}%`, height: `${pendPct}%` }}
+                        title={`Pending: ${b.pending}`}
+                      />
                     )}
                     {total === 0 && (
-                      <div className="absolute bottom-0 left-0 right-0 bg-slate-100 rounded-t" style={{ height: 4 }} />
+                      <div className="absolute bottom-0 left-0 right-0 bg-slate-100 rounded-t" style={{ height: 3 }} />
                     )}
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-
           {/* X-axis labels */}
-          <div
-            className="absolute left-0 right-0 flex items-center justify-around gap-1 px-1"
-            style={{ bottom: 0, height: 24 }}
-          >
+          <div className="flex items-center justify-around gap-1 px-1 shrink-0" style={{ height: 24 }}>
             {bars.map((b) => (
               <span key={b.label} className="flex-1 text-center text-[10px] text-slate-600 font-medium truncate" style={{ maxWidth: 56 }}>
                 {b.label}
@@ -2446,7 +2532,7 @@ function BarChart({
         </div>
       </div>
       {/* Legend */}
-      <div className="flex gap-4 text-xs mt-1">
+      <div className="flex gap-4 text-xs shrink-0">
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-green-500" /><span className="text-slate-600">IFC</span></div>
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-red-500" /><span className="text-slate-600">IFA</span></div>
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-yellow-400" /><span className="text-slate-600">Pending</span></div>
@@ -2525,23 +2611,28 @@ function DashboardTab({
     );
   }, [searchQuery, drawings]);
 
-  const getMarkingPlanCount = (levelName: string, subfolder: "mp" | "dowel" | "bracing" | "halfen"): number => {
-    return drawings.filter((d) => {
+  // Returns IFA/IFC counts for markingplan sub-types per level
+  const getMarkingPlanStats = (levelName: string, subfolder: "mp" | "dowel" | "bracing" | "halfen"): { ifa: number; ifc: number } => {
+    const matching = drawings.filter((d) => {
       if (d.optionType !== "marking_plan" || d.level !== levelName) return false;
-      const filename = (d.originalFilename ?? d.filePath).toLowerCase();
-      if (filename.endsWith(".dwg")) return false;
       const lower = d.drawingName.toLowerCase();
       if (subfolder === "dowel") return lower.includes("dowel");
       if (subfolder === "bracing") return lower.includes("bracing");
       if (subfolder === "halfen") return lower.includes("halfen");
       return !lower.includes("dowel") && !lower.includes("bracing") && !lower.includes("halfen");
-    }).length;
+    });
+    return {
+      ifa: matching.filter((d) => d.status === "IFA").length,
+      ifc: matching.filter((d) => d.status === "IFC").length,
+    };
   };
 
   return (
     <div className="space-y-6">
       {/* Row 1: Search Drawings (at top) */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        <div className="h-1.5 bg-blue-500" />
+        <div className="p-5">
         <h3 className="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-4">Search Drawings</h3>
         <div className="flex gap-3 mb-4">
           <input
@@ -2605,10 +2696,11 @@ function DashboardTab({
         ) : (
           <p className="text-sm text-slate-400 text-center py-4">Type to search for drawings in this project</p>
         )}
+        </div>{/* end p-5 */}
       </div>
 
       {/* Row 2: Donuts + Bar Chart */}
-      <div className="grid grid-cols-3 gap-5">
+      <div className="grid grid-cols-3 gap-5 items-stretch">
         {/* Left: Donuts */}
         <div className="col-span-1 flex flex-col gap-4">
           <DonutChart title="Panel Drawings" total={panelData.total} ifc={panelData.ifc} ifa={panelData.ifa} />
@@ -2616,8 +2708,10 @@ function DashboardTab({
         </div>
 
         {/* Right: Bar Chart(s) */}
-        <div className="col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col gap-4">
-          <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="col-span-2 bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+          <div className="h-1.5 bg-gradient-to-r from-blue-600 to-blue-400" />
+          <div className="p-5 flex flex-col flex-1 min-h-0 gap-4">
+          <div className="flex items-center justify-between flex-wrap gap-2 shrink-0">
             <h3 className="text-sm font-semibold text-slate-600 uppercase tracking-wide">Drawing Status by Level</h3>
             {/* Toggle */}
             <div className="flex rounded-lg border border-slate-200 overflow-hidden text-xs">
@@ -2654,73 +2748,97 @@ function DashboardTab({
           )}
 
           {levelStats.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center">
+            <div className="flex-1 flex items-center justify-center py-8">
               <p className="text-sm text-slate-400">No level data yet</p>
             </div>
           ) : (
-            <div className={`flex ${chartMode === "both" ? "gap-6" : "justify-center"}`}>
+            <div className={`flex flex-1 min-h-0 ${chartMode === "both" ? "gap-6" : "justify-center"}`}>
               {(chartMode === "panel" || chartMode === "both") && (
-                <div className={chartMode === "both" ? "flex-1 min-w-0" : "w-full max-w-sm"}>
+                <div className={`flex flex-col ${chartMode === "both" ? "flex-1 min-w-0" : "w-full max-w-sm"}`}>
                   <BarChart title="Panel" bars={panelBars} barMax={barMax} />
                 </div>
               )}
               {(chartMode === "column" || chartMode === "both") && (
-                <div className={chartMode === "both" ? "flex-1 min-w-0" : "w-full max-w-sm"}>
+                <div className={`flex flex-col ${chartMode === "both" ? "flex-1 min-w-0" : "w-full max-w-sm"}`}>
                   <BarChart title="Column" bars={columnBars} barMax={barMax} />
                 </div>
               )}
             </div>
           )}
+          </div>{/* end p-5 */}
         </div>
       </div>
 
       {/* Row 3: Detailed Stats Table */}
       {sortedLevels.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+          <div className="h-1.5 bg-gradient-to-r from-blue-600 to-indigo-400" />
           <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50">
             <h3 className="text-sm font-semibold text-slate-600 uppercase tracking-wide">Drawing Statistics by Level</h3>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="px-4 py-2.5 text-left text-slate-600 font-semibold" rowSpan={2}>Level</th>
+                <tr className="bg-slate-50 border-b border-slate-100">
+                  <th className="px-4 py-2.5 text-left text-slate-600 font-semibold border-b border-slate-200" rowSpan={2}>Level</th>
                   <th className="px-3 py-2 text-center text-slate-600 font-semibold border-l border-slate-200" colSpan={3}>Panel</th>
                   <th className="px-3 py-2 text-center text-slate-600 font-semibold border-l border-slate-200" colSpan={3}>Column</th>
-                  <th className="px-3 py-2 text-center text-slate-600 font-semibold border-l border-slate-200 whitespace-nowrap" rowSpan={2}>Dowel Plan</th>
-                  <th className="px-3 py-2 text-center text-slate-600 font-semibold border-l border-slate-200 whitespace-nowrap" rowSpan={2}>Bracing Plan</th>
-                  <th className="px-3 py-2 text-center text-slate-600 font-semibold border-l border-slate-200 whitespace-nowrap" rowSpan={2}>Halfen</th>
-                  <th className="px-3 py-2 text-center text-slate-600 font-semibold border-l border-slate-200 whitespace-nowrap" rowSpan={2}>Marking Plan</th>
+                  <th className="px-3 py-2 text-center text-slate-600 font-semibold border-l border-slate-200 whitespace-nowrap" colSpan={2}>Dowel Plan</th>
+                  <th className="px-3 py-2 text-center text-slate-600 font-semibold border-l border-slate-200 whitespace-nowrap" colSpan={2}>Bracing Plan</th>
+                  <th className="px-3 py-2 text-center text-slate-600 font-semibold border-l border-slate-200 whitespace-nowrap" colSpan={2}>Halfen</th>
+                  <th className="px-3 py-2 text-center text-slate-600 font-semibold border-l border-slate-200 whitespace-nowrap" colSpan={2}>Marking Plan</th>
                 </tr>
                 <tr className="bg-slate-50 border-b border-slate-200">
-                  <th className="px-3 py-2 text-center text-slate-500 font-medium border-l border-slate-200">Total</th>
-                  <th className="px-3 py-2 text-center text-red-600 font-medium">IFA</th>
-                  <th className="px-3 py-2 text-center text-green-600 font-medium">IFC</th>
-                  <th className="px-3 py-2 text-center text-slate-500 font-medium border-l border-slate-200">Total</th>
-                  <th className="px-3 py-2 text-center text-red-600 font-medium">IFA</th>
-                  <th className="px-3 py-2 text-center text-green-600 font-medium">IFC</th>
+                  <th className="px-3 py-1.5 text-center text-slate-500 font-medium border-l border-slate-200">Total</th>
+                  <th className="px-3 py-1.5 text-center text-red-500 font-medium">IFA</th>
+                  <th className="px-3 py-1.5 text-center text-green-600 font-medium">IFC</th>
+                  <th className="px-3 py-1.5 text-center text-slate-500 font-medium border-l border-slate-200">Total</th>
+                  <th className="px-3 py-1.5 text-center text-red-500 font-medium">IFA</th>
+                  <th className="px-3 py-1.5 text-center text-green-600 font-medium">IFC</th>
+                  {/* Dowel IFA/IFC */}
+                  <th className="px-3 py-1.5 text-center text-red-500 font-medium border-l border-slate-200">IFA</th>
+                  <th className="px-3 py-1.5 text-center text-green-600 font-medium">IFC</th>
+                  {/* Bracing IFA/IFC */}
+                  <th className="px-3 py-1.5 text-center text-red-500 font-medium border-l border-slate-200">IFA</th>
+                  <th className="px-3 py-1.5 text-center text-green-600 font-medium">IFC</th>
+                  {/* Halfen IFA/IFC */}
+                  <th className="px-3 py-1.5 text-center text-red-500 font-medium border-l border-slate-200">IFA</th>
+                  <th className="px-3 py-1.5 text-center text-green-600 font-medium">IFC</th>
+                  {/* MP IFA/IFC */}
+                  <th className="px-3 py-1.5 text-center text-red-500 font-medium border-l border-slate-200">IFA</th>
+                  <th className="px-3 py-1.5 text-center text-green-600 font-medium">IFC</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {sortedLevels.map((level) => {
                   const ls = levelStats.find((l) => l.level === level.name);
-                  const dowel   = getMarkingPlanCount(level.name, "dowel");
-                  const bracing = getMarkingPlanCount(level.name, "bracing");
-                  const halfen  = getMarkingPlanCount(level.name, "halfen");
-                  const mp      = getMarkingPlanCount(level.name, "mp");
+                  const dowelStats   = getMarkingPlanStats(level.name, "dowel");
+                  const bracingStats = getMarkingPlanStats(level.name, "bracing");
+                  const halfenStats  = getMarkingPlanStats(level.name, "halfen");
+                  const mpStats      = getMarkingPlanStats(level.name, "mp");
+                  const cell = (val: number, color = "text-slate-700") =>
+                    val > 0 ? <span className={`font-semibold ${color}`}>{val}</span> : <span className="text-slate-300">—</span>;
                   return (
                     <tr key={level.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-2.5 font-semibold text-slate-700 whitespace-nowrap">{level.name}</td>
-                      <td className="px-3 py-2.5 text-center text-slate-600 border-l border-slate-100">{level.panelCount > 0 ? level.panelCount : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-3 py-2.5 text-center font-semibold text-red-600">{ls && ls.ifaPanel > 0 ? ls.ifaPanel : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-3 py-2.5 text-center font-semibold text-green-600">{ls && ls.ifcPanel > 0 ? ls.ifcPanel : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-3 py-2.5 text-center text-slate-600 border-l border-slate-100">{level.columnCount > 0 ? level.columnCount : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-3 py-2.5 text-center font-semibold text-red-600">{ls && ls.ifaColumn > 0 ? ls.ifaColumn : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-3 py-2.5 text-center font-semibold text-green-600">{ls && ls.ifcColumn > 0 ? ls.ifcColumn : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-3 py-2.5 text-center border-l border-slate-100">{dowel > 0 ? <span className="font-semibold text-slate-700">{dowel}</span> : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-3 py-2.5 text-center border-l border-slate-100">{bracing > 0 ? <span className="font-semibold text-slate-700">{bracing}</span> : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-3 py-2.5 text-center border-l border-slate-100">{halfen > 0 ? <span className="font-semibold text-slate-700">{halfen}</span> : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-3 py-2.5 text-center border-l border-slate-100">{mp > 0 ? <span className="font-semibold text-slate-700">{mp}</span> : <span className="text-slate-300">—</span>}</td>
+                      <td className="px-4 py-2 font-semibold text-slate-700 whitespace-nowrap">{level.name}</td>
+                      <td className="px-3 py-2 text-center text-slate-600 border-l border-slate-100">{level.panelCount > 0 ? level.panelCount : <span className="text-slate-300">—</span>}</td>
+                      <td className="px-3 py-2 text-center">{cell(ls?.ifaPanel ?? 0, "text-red-500")}</td>
+                      <td className="px-3 py-2 text-center">{cell(ls?.ifcPanel ?? 0, "text-green-600")}</td>
+                      <td className="px-3 py-2 text-center text-slate-600 border-l border-slate-100">{level.columnCount > 0 ? level.columnCount : <span className="text-slate-300">—</span>}</td>
+                      <td className="px-3 py-2 text-center">{cell(ls?.ifaColumn ?? 0, "text-red-500")}</td>
+                      <td className="px-3 py-2 text-center">{cell(ls?.ifcColumn ?? 0, "text-green-600")}</td>
+                      {/* Dowel */}
+                      <td className="px-3 py-2 text-center border-l border-slate-100">{cell(dowelStats.ifa, "text-red-500")}</td>
+                      <td className="px-3 py-2 text-center">{cell(dowelStats.ifc, "text-green-600")}</td>
+                      {/* Bracing */}
+                      <td className="px-3 py-2 text-center border-l border-slate-100">{cell(bracingStats.ifa, "text-red-500")}</td>
+                      <td className="px-3 py-2 text-center">{cell(bracingStats.ifc, "text-green-600")}</td>
+                      {/* Halfen */}
+                      <td className="px-3 py-2 text-center border-l border-slate-100">{cell(halfenStats.ifa, "text-red-500")}</td>
+                      <td className="px-3 py-2 text-center">{cell(halfenStats.ifc, "text-green-600")}</td>
+                      {/* Marking Plan */}
+                      <td className="px-3 py-2 text-center border-l border-slate-100">{cell(mpStats.ifa, "text-red-500")}</td>
+                      <td className="px-3 py-2 text-center">{cell(mpStats.ifc, "text-green-600")}</td>
                     </tr>
                   );
                 })}

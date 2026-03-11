@@ -111,8 +111,9 @@ export function Navbar() {
   return (
     <nav className="bg-slate-800 text-white px-6 py-3 flex items-center justify-between shadow-md sticky top-0 z-50">
       <div className="flex items-center gap-6">
-        <Link href="/projects" className="text-lg font-bold tracking-tight">
-          DMS
+        <Link href="/projects" className="flex items-center shrink-0" title="DMS — Document Management System">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/app_ico.svg" alt="DMS" className="h-8 w-auto" style={{ filter: "brightness(0) invert(1)" }} />
         </Link>
         {navLink("/projects", "Projects")}
         {navLink("/customers", "Customers")}
