@@ -109,11 +109,11 @@ export function Navbar() {
   );
 
   return (
-    <nav className="bg-slate-800 text-white px-6 py-3 flex items-center justify-between shadow-md sticky top-0 z-50">
-      <div className="flex items-center gap-6">
+    <nav className="bg-[#1E293B] text-white px-6 py-2 flex items-center justify-between shadow-md sticky top-0 z-50">
+      <div className="flex items-center gap-5">
         <Link href="/projects" className="flex items-center shrink-0" title="DMS — Document Management System">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/app_ico.svg" alt="DMS" className="h-8 w-auto" style={{ filter: "brightness(0) invert(1)" }} />
+          <img src="/app_ico.svg" alt="DMS" className="h-7 w-auto" style={{ filter: "brightness(0) invert(1)" }} />
         </Link>
         {navLink("/projects", "Projects")}
         {navLink("/customers", "Customers")}
@@ -124,7 +124,7 @@ export function Navbar() {
         <div className="relative" ref={notifRef}>
           <button
             onClick={() => { setShowNotifs((v) => !v); if (!showNotifs && unreadCount > 0) markAllRead(); }}
-            className="relative p-2 text-slate-300 hover:text-white hover:bg-slate-700 rounded-lg transition"
+            className="relative p-1.5 text-slate-300 hover:text-white hover:bg-[#334155] rounded-lg transition"
             title="Notifications"
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -180,18 +180,18 @@ export function Navbar() {
         <Link
           href="/profile"
           className={`flex items-center gap-2 text-sm transition ${
-            pathname.startsWith("/profile") ? "text-blue-300 font-medium" : "text-slate-300 hover:text-blue-300"
+            pathname.startsWith("/profile") ? "text-blue-400 font-medium" : "text-slate-300 hover:text-blue-300"
           }`}
           title="My Profile"
         >
-          <span className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-base select-none">
+            <span className="w-7 h-7 rounded-full bg-[#334155] flex items-center justify-center text-base select-none">
             {avatar ?? user.name.charAt(0).toUpperCase()}
           </span>
           <span className="hidden sm:inline">{user.name}</span>
         </Link>
         <button
           onClick={logout}
-          className="text-sm bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded-md transition"
+          className="text-sm bg-[#334155] hover:bg-[#2563EB] px-3 py-1.5 rounded-md transition"
         >
           Logout
         </button>
