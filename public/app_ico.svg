@@ -1,24 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 52" fill="none">
-  <!-- Building silhouette -->
-  <rect x="1.5" y="14" width="28" height="35.5" stroke="#000" stroke-width="2.5" fill="none"/>
-  <line x1="1.5" y1="30" x2="29.5" y2="30" stroke="#000" stroke-width="1.5"/>
-  <rect x="5" y="17" width="7" height="6.5" rx="0.5" fill="#000"/>
-  <rect x="18.5" y="17" width="7" height="6.5" rx="0.5" fill="#000"/>
-  <rect x="5" y="32.5" width="7" height="6.5" rx="0.5" fill="#000"/>
-  <rect x="18.5" y="32.5" width="7" height="6.5" rx="0.5" fill="#000"/>
-  <rect x="12" y="42" width="7" height="7.5" rx="0.5" fill="#000"/>
-  <polyline points="1.5,14 15,5 29.5,14" stroke="#000" stroke-width="2.5" stroke-linejoin="round" fill="none"/>
-  <!-- Technical compass -->
-  <circle cx="47" cy="9" r="3.5" fill="#000"/>
-  <line x1="45.2" y1="12" x2="36" y2="46" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
-  <line x1="48.8" y1="12" x2="58" y2="46" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
-  <circle cx="36" cy="46.5" r="2" fill="#000"/>
-  <polygon points="56,43 58,49.5 60,43" fill="#000"/>
-  <path d="M 39.5,28 A 10,10 0 0,0 54.5,28" stroke="#000" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-  <!-- Divider -->
-  <line x1="69" y1="8" x2="69" y2="46" stroke="#000" stroke-width="1" opacity="0.35"/>
-  <!-- DMS large bold -->
-  <text x="78" y="39" font-family="Arial Black, Impact, 'Helvetica Neue', sans-serif" font-weight="900" font-size="31" fill="#000" letter-spacing="2">DMS</text>
-  <!-- Subtitle -->
-  <text x="79" y="49" font-family="Arial, Helvetica, sans-serif" font-size="8.2" fill="#000" letter-spacing="0.4">HPCE Drawing Management System</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 52" fill="none">
+  <!--
+    Left: Modern building silhouette (architectural style)
+    Right: "DMS" large + italic, "HPCE Drawing Management System" bold+italic
+  -->
+
+  <!-- Building base plate -->
+  <rect x="1" y="46" width="44" height="3" fill="#000" rx="1"/>
+
+  <!-- Left tower (tall, narrow) -->
+  <rect x="3" y="10" width="10" height="36" fill="#000"/>
+  <!-- Left tower windows (white cutouts) -->
+  <rect x="5" y="14" width="3" height="3" fill="white"/>
+  <rect x="9" y="14" width="2" height="3" fill="white"/>
+  <rect x="5" y="20" width="3" height="3" fill="white"/>
+  <rect x="9" y="20" width="2" height="3" fill="white"/>
+  <rect x="5" y="26" width="3" height="3" fill="white"/>
+  <rect x="9" y="26" width="2" height="3" fill="white"/>
+  <rect x="5" y="32" width="3" height="3" fill="white"/>
+  <rect x="9" y="32" width="2" height="3" fill="white"/>
+  <rect x="5" y="38" width="3" height="3" fill="white"/>
+  <rect x="9" y="38" width="2" height="3" fill="white"/>
+
+  <!-- Central podium (lower, wider) -->
+  <rect x="13" y="22" width="20" height="24" fill="#000"/>
+  <!-- Podium windows -->
+  <rect x="15" y="26" width="4" height="4" fill="white"/>
+  <rect x="21" y="26" width="4" height="4" fill="white"/>
+  <rect x="27" y="26" width="4" height="4" fill="white"/>
+  <rect x="15" y="33" width="4" height="4" fill="white"/>
+  <rect x="21" y="33" width="4" height="4" fill="white"/>
+  <rect x="27" y="33" width="4" height="4" fill="white"/>
+  <!-- Podium door -->
+  <rect x="20" y="40" width="6" height="6" fill="white"/>
+
+  <!-- Right tower (medium height) -->
+  <rect x="33" y="16" width="11" height="30" fill="#000"/>
+  <!-- Right tower windows -->
+  <rect x="35" y="20" width="3" height="3" fill="white"/>
+  <rect x="40" y="20" width="2" height="3" fill="white"/>
+  <rect x="35" y="26" width="3" height="3" fill="white"/>
+  <rect x="40" y="26" width="2" height="3" fill="white"/>
+  <rect x="35" y="32" width="3" height="3" fill="white"/>
+  <rect x="40" y="32" width="2" height="3" fill="white"/>
+  <rect x="35" y="38" width="3" height="3" fill="white"/>
+  <rect x="40" y="38" width="2" height="3" fill="white"/>
+
+  <!-- Vertical divider -->
+  <line x1="53" y1="6" x2="53" y2="46" stroke="#000" stroke-width="0.8" opacity="0.25"/>
+
+  <!-- DMS: large, bold, italic (~3deg right tilt via transform) -->
+  <text
+    x="60" y="38"
+    font-family="Arial Black, Impact, 'Helvetica Neue', sans-serif"
+    font-weight="900"
+    font-size="34"
+    fill="#000"
+    letter-spacing="1"
+    font-style="italic">DMS</text>
+
+  <!-- Subtitle: bold + italic -->
+  <text
+    x="61" y="49"
+    font-family="Arial, Helvetica, sans-serif"
+    font-weight="700"
+    font-size="8"
+    fill="#000"
+    letter-spacing="0.3"
+    font-style="italic">HPCE Drawing Management System</text>
 </svg>

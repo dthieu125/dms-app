@@ -2504,31 +2504,40 @@ function BarChart({
                     {/* IFC at bottom */}
                     {ifcPct > 0 && (
                       <div
-                        className="absolute bottom-0 left-0 right-0 bg-green-500 flex items-center justify-center overflow-hidden"
+                        className="absolute bottom-0 left-0 right-0 bg-green-500 flex items-center justify-center overflow-visible"
                         style={{ height: `${ifcPct}%` }}
                         title={`IFC: ${b.ifc}`}
                       >
-                        {ifcPct >= 14 && <span className="text-[9px] font-bold text-white leading-none">{b.ifc}</span>}
+                        {ifcPct >= 14
+                          ? <span className="text-[9px] font-bold text-white leading-none">{b.ifc}</span>
+                          : <span className="absolute -top-3.5 left-0 right-0 text-center text-[9px] font-bold text-green-700 leading-none">{b.ifc}</span>
+                        }
                       </div>
                     )}
                     {/* IFA above IFC */}
                     {ifaPct > 0 && (
                       <div
-                        className="absolute left-0 right-0 bg-red-500 flex items-center justify-center overflow-hidden"
+                        className="absolute left-0 right-0 bg-red-500 flex items-center justify-center overflow-visible"
                         style={{ bottom: `${ifcPct}%`, height: `${ifaPct}%` }}
                         title={`IFA: ${b.ifa}`}
                       >
-                        {ifaPct >= 14 && <span className="text-[9px] font-bold text-white leading-none">{b.ifa}</span>}
+                        {ifaPct >= 14
+                          ? <span className="text-[9px] font-bold text-white leading-none">{b.ifa}</span>
+                          : <span className="absolute -top-3.5 left-0 right-0 text-center text-[9px] font-bold text-red-700 leading-none">{b.ifa}</span>
+                        }
                       </div>
                     )}
                     {/* Pending at top */}
                     {pendPct > 0 && (
                       <div
-                        className="absolute left-0 right-0 bg-yellow-400 flex items-center justify-center overflow-hidden"
+                        className="absolute left-0 right-0 bg-yellow-400 flex items-center justify-center overflow-visible"
                         style={{ bottom: `${ifcPct + ifaPct}%`, height: `${pendPct}%` }}
                         title={`Pending: ${b.pending}`}
                       >
-                        {pendPct >= 14 && <span className="text-[9px] font-bold text-slate-700 leading-none">{b.pending}</span>}
+                        {pendPct >= 14
+                          ? <span className="text-[9px] font-bold text-slate-700 leading-none">{b.pending}</span>
+                          : <span className="absolute -top-3.5 left-0 right-0 text-center text-[9px] font-bold text-yellow-700 leading-none">{b.pending}</span>
+                        }
                       </div>
                     )}
                     {/* Total above bar */}
@@ -2559,7 +2568,7 @@ function BarChart({
         </div>
       </div>
       {/* Legend */}
-      <div className="flex gap-4 text-xs shrink-0">
+      <div className="flex gap-4 text-xs shrink-0 justify-center">
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-green-500" /><span className="text-slate-600">IFC</span></div>
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-red-500" /><span className="text-slate-600">IFA</span></div>
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-yellow-400" /><span className="text-slate-600">Pending</span></div>
@@ -2659,9 +2668,8 @@ function DashboardTab({
       {/* Row 1: Search Drawings (at top) */}
       <div className="bg-white border border-blue-200 rounded-2xl shadow-sm overflow-hidden">
         <div className="h-1.5 bg-blue-500" />
-        <div className="p-5">
-        <h3 className="text-sm font-semibold text-slate-600 uppercase tracking-wide mb-4">Search Drawings</h3>
-        <div className="flex gap-3 mb-4">
+        <div className="p-3">
+        <div className="flex gap-3 mb-2">
           <div className="relative flex-1">
             <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input
@@ -2678,7 +2686,7 @@ function DashboardTab({
         </div>
         {searchQuery.trim() ? (
           searchResults.length === 0 ? (
-            <p className="text-sm text-slate-400 text-center py-8">No drawings found for &ldquo;{searchQuery}&rdquo;</p>
+            <p className="text-sm text-slate-400 text-center py-3">No drawings found for &ldquo;{searchQuery}&rdquo;</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -2724,7 +2732,7 @@ function DashboardTab({
             </div>
           )
         ) : (
-          <p className="text-sm text-slate-400 text-center py-4">Type to search for drawings in this project</p>
+          <p className="text-sm text-slate-400 text-center py-1.5">Type to search for drawings in this project</p>
         )}
         </div>{/* end p-5 */}
       </div>
@@ -3786,13 +3794,13 @@ export default function ProjectDetailPage() {
 
   return (
     <ProtectedRoute>
-      <div className="max-w-6xl mx-auto px-4">
-        {/* Sticky block: project header + tabs */}
-        <div className="sticky top-[44px] z-40 -mx-4 px-4" style={{ background: "#1E293B" }}>
+      {/* Sticky project header + tabs — full page width, outside container */}
+      <div className="sticky top-[44px] z-40 w-full" style={{ background: "#1A2744" }}>
+        <div className="max-w-6xl mx-auto px-4">
           {/* Project info bar */}
-          <div className="pt-3 pb-2 border-b border-slate-700">
+          <div className="pt-2.5 pb-2 border-b border-slate-600/60">
             {/* Breadcrumb */}
-            <div className="flex items-center gap-1.5 text-xs mb-1.5" style={{ color: "#94A3B8" }}>
+            <div className="flex items-center gap-1.5 text-xs mb-1" style={{ color: "#94A3B8" }}>
               <Link href="/projects" className="hover:text-slate-200 transition">Projects</Link>
               {project.customer && (
                 <>
@@ -3803,50 +3811,49 @@ export default function ProjectDetailPage() {
                 </>
               )}
             </div>
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                {/* Project number badge + name */}
-                {project.projectNumber && (
-                  <div className="text-xs font-mono mb-0.5" style={{ color: "#94A3B8" }}>{project.projectNumber}</div>
-                )}
-                <h1 className="text-lg font-bold leading-tight" style={{ color: "#F1F5F9" }}>{project.name}</h1>
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                {/* Project name */}
+                <h1 className="text-sm font-bold leading-tight truncate" style={{ color: "#F1F5F9" }}>{project.name}</h1>
                 {project.description && (
-                  <p className="text-xs mt-0.5" style={{ color: "#94A3B8" }}>{project.description}</p>
+                  <span className="text-xs hidden sm:inline truncate" style={{ color: "#64748B" }}>{project.description}</span>
                 )}
-                {/* Meta row: role + updated */}
-                <div className="flex items-center gap-2 mt-1 text-xs" style={{ color: "#94A3B8" }}>
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide ${
-                    myRole === "admin" ? "bg-purple-900/60 text-purple-300" :
-                    myRole === "editor" ? "bg-blue-900/60 text-blue-300" :
-                    "bg-slate-700 text-slate-400"
-                  }`}>{myRole}</span>
-                  {latestDrawingDate && (
-                    <span>Updated {timeAgo(latestDrawingDate)}</span>
-                  )}
-                </div>
+              </div>
+              {/* Meta: role + updated */}
+              <div className="flex items-center gap-2 text-xs shrink-0" style={{ color: "#94A3B8" }}>
+                <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide ${
+                  myRole === "admin" ? "bg-purple-900/60 text-purple-300" :
+                  myRole === "editor" ? "bg-blue-900/60 text-blue-300" :
+                  "bg-slate-700 text-slate-400"
+                }`}>{myRole}</span>
+                {latestDrawingDate && (
+                  <span className="hidden sm:inline">Updated {timeAgo(latestDrawingDate)}</span>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Tabs */}
-          <div className="flex gap-0.5">
+          {/* Tabs row */}
+          <div className="flex gap-0">
             {TABS.map((t) => (
               <button
                 key={t.key}
                 onClick={() => setTab(t.key)}
-                className={`px-4 py-2.5 text-sm font-medium transition-all duration-150 border-b-2 -mb-px flex items-center gap-1.5 select-none ${
+                className={`px-3.5 py-2 text-sm font-medium transition-all duration-150 border-b-2 flex items-center gap-1.5 select-none whitespace-nowrap ${
                   tab === t.key
-                    ? "border-blue-400 text-white bg-slate-700/50 rounded-t-lg"
-                    : "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-700/40 rounded-t-lg"
+                    ? "border-[#2563EB] text-white"
+                    : "border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-500"
                 }`}
               >
-                <span>{t.icon}</span>
+                <span className="opacity-70">{t.icon}</span>
                 {t.label}
               </button>
             ))}
           </div>
         </div>
+      </div>
 
+      <div className="max-w-6xl mx-auto px-4">
         {/* Tab Content */}
         <div className="pt-5 pb-10">
           {tab === "dashboard" && (
