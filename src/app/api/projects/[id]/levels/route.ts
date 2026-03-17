@@ -39,11 +39,12 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   try {
     const body = await req.json();
-    const { name, panelCount, columnCount, order } = body as {
+    const { name, panelCount, columnCount, order, pourZone } = body as {
       name?: string;
       panelCount?: number;
       columnCount?: number;
       order?: number;
+      pourZone?: string | null;
     };
 
     if (!name || name.trim() === "") return err("Level name is required");
@@ -58,6 +59,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         panelCount:  Math.max(0, Number(panelCount)  || 0),
         columnCount: Math.max(0, Number(columnCount) || 0),
         order:       Number(order) || 0,
+        pourZone: pourZone?.trim() || null,
       },
     });
 

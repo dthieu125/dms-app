@@ -117,6 +117,7 @@ export function Navbar() {
         </Link>
         {navLink("/projects", "Projects")}
         {navLink("/customers", "Customers")}
+        {navLink("/documents", "Documents")}
       </div>
 
       <div className="flex items-center gap-4">

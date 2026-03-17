@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     const token = await signToken({ userId: user.id, email: user.email, name: user.name });
 
     const res = NextResponse.json(
-      { success: true, data: { user: { id: user.id, name: user.name, email: user.email }, token } },
+      { success: true, data: { user: { userId: user.id, name: user.name, email: user.email }, token } },
       { status: 200 }
     );
     res.headers.set("Set-Cookie", buildAuthCookie(token));

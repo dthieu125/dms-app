@@ -20,11 +20,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!level || level.projectId !== projectId) return notFound("Level not found");
 
   const body = await req.json();
-  const { name, panelCount, columnCount, order } = body as {
+  const { name, panelCount, columnCount, order, pourZone } = body as {
     name?: string;
     panelCount?: number;
     columnCount?: number;
     order?: number;
+    pourZone?: string | null;
   };
 
   try {
@@ -35,6 +36,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         ...(panelCount  !== undefined ? { panelCount:  Math.max(0, Number(panelCount))  } : {}),
         ...(columnCount !== undefined ? { columnCount: Math.max(0, Number(columnCount)) } : {}),
         ...(order !== undefined       ? { order: Number(order) }                        : {}),
+        ...("pourZone" in body        ? { pourZone: (pourZone?.trim()) || null }        : {}),
       },
     });
     return ok(updated);

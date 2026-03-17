@@ -15,6 +15,7 @@ interface ProjectLevel {
   panelCount: number;
   columnCount: number;
   order: number;
+  pourZone?: string | null;
 }
 
 interface Member {
@@ -980,6 +981,22 @@ function InternalTab({
     }
   };
 
+  const deleteFolder = useCallback(async (params: { optionType: string; level?: string; zone?: string; label: string }) => {
+    const { optionType, level, zone, label } = params;
+    if (!confirm(`Delete ALL drawings in "${label}"?\n\nThis will permanently remove all files and cannot be undone.`)) return;
+    const sp = new URLSearchParams({ optionType });
+    if (level) sp.set("level", level);
+    if (zone) sp.set("zone", zone);
+    const res = await fetch(`/api/projects/${projectId}/drawings?${sp}`, { method: "DELETE" });
+    const json = await res.json().catch(() => ({})) as { deleted?: number; message?: string };
+    if (res.ok) {
+      toast(`Deleted ${json.deleted ?? "all"} file(s) from "${label}"`, "success");
+      fetchAll();
+    } else {
+      toast(json.message ?? "Delete failed", "error");
+    }
+  }, [projectId, fetchAll]);
+
   const toggleHistory = (key: string) =>
     setExpandedHistory((prev) => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n; });
   const toggleFolder = (key: string) =>
@@ -1249,10 +1266,17 @@ function InternalTab({
                       <span className="font-normal text-slate-400 ml-1">({folderFileCount})</span>
                     </span>
                     {canEdit && (
-                      <button onClick={(e) => { e.stopPropagation(); setUploadSlot({ optionType, level, label: `${title} ${level}` }); }}
-                        className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
-                        Upload
-                      </button>
+                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                        <button onClick={() => setUploadSlot({ optionType, level, label: `${title} ${level}` })}
+                          className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
+                          Upload
+                        </button>
+                        <button onClick={() => deleteFolder({ optionType, level, label: `${title} ${level}` })}
+                          className="text-xs text-red-500 border border-red-200 hover:bg-red-50 px-2 py-0.5 rounded-lg transition"
+                          title="Delete all files in this folder">
+                          Delete
+                        </button>
+                      </div>
                     )}
                   </div>
                   {isFolderOpen && (
@@ -1354,10 +1378,17 @@ function InternalTab({
                                 <span className="font-normal text-slate-400 ml-1">({subCount})</span>
                               </span>
                               {canEdit && (
-                                <button onClick={(e) => { e.stopPropagation(); setUploadSlot({ optionType: "marking_plan", level, label: `Marking Plan ${level}` }); }}
-                                  className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
-                                  Upload
-                                </button>
+                                <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                  <button onClick={() => setUploadSlot({ optionType: "marking_plan", level, label: `Marking Plan ${level}` })}
+                                    className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
+                                    Upload
+                                  </button>
+                                  <button onClick={() => deleteFolder({ optionType: "marking_plan", level, label: `Marking Plan ${level}` })}
+                                    className="text-xs text-red-500 border border-red-200 hover:bg-red-50 px-2 py-0.5 rounded-lg transition"
+                                    title="Delete all files in this level">
+                                    Delete
+                                  </button>
+                                </div>
                               )}
                             </div>
                             {isSubOpen && (
@@ -1443,10 +1474,17 @@ function InternalTab({
                                 <span className="font-normal text-slate-400 ml-1">({folderCount})</span>
                               </span>
                               {canEdit && (
-                                <button onClick={(e) => { e.stopPropagation(); setUploadSlot({ optionType: type, level, label: `${sdLabels[type]} ${level}` }); }}
-                                  className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
-                                  Upload
-                                </button>
+                                <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                  <button onClick={() => setUploadSlot({ optionType: type, level, label: `${sdLabels[type]} ${level}` })}
+                                    className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
+                                    Upload
+                                  </button>
+                                  <button onClick={() => deleteFolder({ optionType: type, level, label: `${sdLabels[type]} ${level}` })}
+                                    className="text-xs text-red-500 border border-red-200 hover:bg-red-50 px-2 py-0.5 rounded-lg transition"
+                                    title="Delete all files in this level">
+                                    Delete
+                                  </button>
+                                </div>
                               )}
                             </div>
                             {isFolderOpen && (() => {
@@ -1487,10 +1525,17 @@ function InternalTab({
                                             <span className="font-normal text-slate-400 ml-1">({zoneCount})</span>
                                           </span>
                                           {canEdit && (
-                                            <button onClick={(e) => { e.stopPropagation(); setUploadSlot({ optionType: type, level, label: `${sdLabels[type]} ${level} — ${zone}` }); }}
-                                              className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
-                                              Upload
-                                            </button>
+                                            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                              <button onClick={() => setUploadSlot({ optionType: type, level, label: `${sdLabels[type]} ${level} — ${zone}` })}
+                                                className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
+                                                Upload
+                                              </button>
+                                              <button onClick={() => deleteFolder({ optionType: type, level, zone, label: `${sdLabels[type]} ${level} — ${zone}` })}
+                                                className="text-xs text-red-500 border border-red-200 hover:bg-red-50 px-2 py-0.5 rounded-lg transition"
+                                                title="Delete all files in this zone">
+                                                Delete
+                                              </button>
+                                            </div>
                                           )}
                                         </div>
                                         {isZoneOpen && (
@@ -1662,6 +1707,7 @@ function SubmitTab({
   const [waitList, setWaitList] = useState<TempSubmitRecord[]>([]);
   const [waitListLoading, setWaitListLoading] = useState(false);
   const [expandedPkg, setExpandedPkg] = useState<Set<string>>(new Set());
+  const [showSubmitHistory, setShowSubmitHistory] = useState(false);
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
   const [previewBlobName, setPreviewBlobName] = useState("");
   const [viewRequestId, setViewRequestId] = useState<number | null>(null);
@@ -1851,6 +1897,7 @@ function SubmitTab({
       setItems([mkItem()]);
       toast(`${okCount} file(s) submitted! Check Submit History below.`, "success");
       onSuccess();
+      setShowSubmitHistory(true);
     }
     setSubmitting(false);
     if (fail > 0) toast(`${fail} upload(s) failed`, "error");
@@ -2045,20 +2092,32 @@ function SubmitTab({
 
       {/* Submit History */}
       <div className="mt-8">
-        <h3 className="text-base font-semibold text-slate-700 mb-3 flex items-center gap-2">
-          Submit History
-          {submitHistory.length > 0 && (
-            <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-normal">
-              {submitHistory.length} package{submitHistory.length !== 1 ? "s" : ""}
-            </span>
-          )}
-        </h3>
-        {historyLoading ? (
+        <div
+          className="flex items-center justify-between mb-3 cursor-pointer group"
+          onClick={() => setShowSubmitHistory((v) => !v)}
+        >
+          <h3 className="text-base font-semibold text-slate-700 flex items-center gap-2 select-none">
+            Submit History
+            {submitHistory.length > 0 && (
+              <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full font-normal">
+                {submitHistory.length} package{submitHistory.length !== 1 ? "s" : ""}
+              </span>
+            )}
+          </h3>
+          <button
+            className="text-xs text-slate-400 hover:text-slate-600 border border-slate-200 hover:bg-slate-50 px-2.5 py-1 rounded-lg transition select-none"
+            title={showSubmitHistory ? "Collapse" : "Expand"}
+          >
+            {showSubmitHistory ? "▲ Collapse" : "▼ Expand"}
+          </button>
+        </div>
+        {showSubmitHistory && (
+        historyLoading ? (
           <div className="py-8 text-center text-slate-400 text-sm">Loading history...</div>
         ) : submitHistory.length === 0 ? (
           <p className="text-sm text-slate-400 text-center py-8 bg-slate-50 rounded-xl border border-slate-100">No submissions yet</p>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
             {submitHistory.map((entry) => {
               const isExpanded = expandedPkg.has(String(entry.id));
               const downloadUrl = entry.zipRelPath
@@ -2144,6 +2203,7 @@ function SubmitTab({
               );
             })}
           </div>
+        )
         )}
       </div>
       </div>{/* end left column */}
@@ -2600,21 +2660,23 @@ function DashboardTab({
     [project.levels]
   );
 
-  // Level selector for chart (max 5 visible)
-  const allChartLevels = levelStats.map((l) => l.level);
-  const [selectedLevels, setSelectedLevels] = useState<string[]>(() => allChartLevels.slice(0, 5));
-  // Sync when levelStats loads after initial render
-  const prevLevelCount = useRef(0);
+  // Level window navigator: show max 5 levels at a time, arrows to slide
+  const allChartLevels = useMemo(() => levelStats.map((l) => l.level), [levelStats]);
+  const [levelWindowStart, setLevelWindowStart] = useState(0);
   useEffect(() => {
-    if (allChartLevels.length > 0 && prevLevelCount.current === 0) {
-      setSelectedLevels(allChartLevels.slice(0, 5));
-      prevLevelCount.current = allChartLevels.length;
-    }
-  }, [allChartLevels]);
+    setLevelWindowStart((prev) => Math.min(prev, Math.max(0, allChartLevels.length - 5)));
+  }, [allChartLevels.length]);
+  const selectedLevels = useMemo(
+    () => allChartLevels.slice(levelWindowStart, levelWindowStart + 5),
+    [allChartLevels, levelWindowStart]
+  );
 
-  const visibleLevelStats = [...levelStats]
-    .filter((l) => selectedLevels.includes(l.level))
-    .sort((a, b) => smartLevelOrder(a.level) - smartLevelOrder(b.level));
+  const visibleLevelStats = useMemo(
+    () => [...levelStats]
+      .filter((l) => selectedLevels.includes(l.level))
+      .sort((a, b) => smartLevelOrder(a.level) - smartLevelOrder(b.level)),
+    [levelStats, selectedLevels]
+  );
 
   // Determine barMax across visible levels for both panel and column
   const barMax = Math.max(1, ...visibleLevelStats.map((l) =>
@@ -2718,7 +2780,7 @@ function DashboardTab({
                       <td className="px-4 py-2.5 text-slate-500 text-xs">{d.submitter.name}</td>
                       <td className="px-4 py-2.5 text-center">
                         <button
-                          onClick={() => { setPreviewUrl(fileUrl(d.projectId, d.filePath)); setPreviewName(d.drawingName); }}
+                          onClick={() => { setPreviewUrl(fileUrl(d.projectId, d.filePath)); setPreviewName(d.originalFilename ?? d.filePath.split("/").pop() ?? d.drawingName); }}
                           className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Preview"
                         >
                           <IconEye />
@@ -2765,23 +2827,31 @@ function DashboardTab({
             </div>
           </div>
 
-          {/* Level selector (shown only if > 5 levels) */}
+          {/* Level window navigator (shown if > 5 levels) */}
           {allChartLevels.length > 5 && (
-            <div className="flex flex-wrap gap-1.5">
-              {allChartLevels.map((lv) => (
-                <button
-                  key={lv}
-                  onClick={() => setSelectedLevels((prev) =>
-                    prev.includes(lv)
-                      ? prev.length > 1 ? prev.filter((x) => x !== lv) : prev
-                      : prev.length < 5 ? [...prev, lv] : prev
-                  )}
-                  className={`text-xs px-2 py-0.5 rounded-full border transition ${selectedLevels.includes(lv) ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-600 border-slate-300 hover:border-blue-400"}`}
-                >
-                  {lv}
-                </button>
-              ))}
-              <span className="text-xs text-slate-400 self-center">({selectedLevels.length}/5 shown)</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => setLevelWindowStart((p) => Math.max(0, p - 1))}
+                disabled={levelWindowStart === 0}
+                className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition font-bold text-base leading-none"
+                title="Previous levels"
+              >‹</button>
+              <div className="flex gap-1.5">
+                {selectedLevels.map((lv) => (
+                  <span key={lv} className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200 font-medium whitespace-nowrap">
+                    {lv}
+                  </span>
+                ))}
+              </div>
+              <button
+                onClick={() => setLevelWindowStart((p) => Math.min(p + 1, allChartLevels.length - 5))}
+                disabled={levelWindowStart + 5 >= allChartLevels.length}
+                className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition font-bold text-base leading-none"
+                title="Next levels"
+              >›</button>
+              <span className="text-xs text-slate-400 ml-1 whitespace-nowrap">
+                {levelWindowStart + 1}–{Math.min(levelWindowStart + 5, allChartLevels.length)} / {allChartLevels.length}
+              </span>
             </div>
           )}
 
@@ -3079,12 +3149,14 @@ function ProjectInfoTab({
   const [editPanels, setEditPanels]   = useState(0);
   const [editColumns, setEditColumns] = useState(0);
   const [editOrder, setEditOrder]     = useState(0);
+  const [editPourZone, setEditPourZone] = useState("");
   const [saving, setSaving]           = useState(false);
   const [deleting, setDeleting]       = useState<number | null>(null);
   const [addName, setAddName]         = useState("");
   const [addPanels, setAddPanels]     = useState(0);
   const [addColumns, setAddColumns]   = useState(0);
   const [addOrder, setAddOrder]       = useState(0);
+  const [addPourZone, setAddPourZone] = useState("");
   const [adding, setAdding]           = useState(false);
 
   // Project number
@@ -3119,6 +3191,7 @@ function ProjectInfoTab({
     setEditPanels(l.panelCount);
     setEditColumns(l.columnCount);
     setEditOrder(l.order);
+    setEditPourZone(l.pourZone ?? "");
   };
 
   const cancelEdit = () => setEditId(null);
@@ -3169,7 +3242,7 @@ function ProjectInfoTab({
       const res = await fetch(`/api/projects/${projectId}/levels/${editId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editName.trim(), panelCount: editPanels, columnCount: editColumns, order: editOrder }),
+        body: JSON.stringify({ name: editName.trim(), panelCount: editPanels, columnCount: editColumns, order: editOrder, pourZone: editPourZone.trim() || null }),
       });
       if (!res.ok) { const j = await res.json(); toast(j.error ?? "Save failed", "error"); return; }
       const j = await res.json();
@@ -3200,12 +3273,12 @@ function ProjectInfoTab({
       const res = await fetch(`/api/projects/${projectId}/levels`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: addName.trim(), panelCount: addPanels, columnCount: addColumns, order: addOrder }),
+        body: JSON.stringify({ name: addName.trim(), panelCount: addPanels, columnCount: addColumns, order: addOrder, pourZone: addPourZone.trim() || null }),
       });
       if (!res.ok) { const j = await res.json(); toast(j.error ?? "Add failed", "error"); return; }
       const j = await res.json();
       setLocalLevels((ls) => [...ls, j.data].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)));
-      setAddName(""); setAddPanels(0); setAddColumns(0); setAddOrder(0);
+      setAddName(""); setAddPanels(0); setAddColumns(0); setAddOrder(0); setAddPourZone("");
       onRefresh();
       toast("Level added", "success");
     } finally { setAdding(false); }
@@ -3254,6 +3327,7 @@ function ProjectInfoTab({
                 <th className="px-4 py-2 text-left">Level</th>
                 <th className="px-4 py-2 text-center">Panel Count</th>
                 <th className="px-4 py-2 text-center">Column Count</th>
+                <th className="px-4 py-2 text-left">Pour / Zone</th>
                 {isAdmin && <th className="px-4 py-2" />}
               </tr>
             </thead>
@@ -3285,6 +3359,14 @@ function ProjectInfoTab({
                       />
                     </td>
                     <td className="px-3 py-2">
+                      <input
+                        className="w-full border border-blue-300 rounded px-2 py-1 text-sm"
+                        placeholder="e.g. P1, Zone A"
+                        value={editPourZone}
+                        onChange={(e) => setEditPourZone(e.target.value)}
+                      />
+                    </td>
+                    <td className="px-3 py-2">
                       <div className="flex gap-1 justify-end">
                         <button
                           onClick={saveEdit}
@@ -3310,6 +3392,13 @@ function ProjectInfoTab({
                     </td>
                     <td className="px-4 py-2.5 text-center">
                       <span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">{l.columnCount}</span>
+                    </td>
+                    <td className="px-4 py-2.5 text-sm text-slate-600">
+                      {l.pourZone ? (
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">{l.pourZone}</span>
+                      ) : (
+                        <span className="text-slate-300 text-xs">—</span>
+                      )}
                     </td>
                     {isAdmin && (
                       <td className="px-3 py-2">
@@ -3367,6 +3456,15 @@ function ProjectInfoTab({
                   className="block border border-slate-300 rounded px-2 py-1 text-sm w-16 text-center"
                   value={addColumns}
                   onChange={(e) => setAddColumns(Number(e.target.value))}
+                />
+              </div>
+              <div>
+                <label className="text-xs text-slate-500">Pour / Zone</label>
+                <input
+                  className="block border border-slate-300 rounded px-2 py-1 text-sm w-28"
+                  placeholder="e.g. P1"
+                  value={addPourZone}
+                  onChange={(e) => setAddPourZone(e.target.value)}
                 />
               </div>
               <button

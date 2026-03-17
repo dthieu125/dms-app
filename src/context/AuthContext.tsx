@@ -54,8 +54,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const json = await res.json();
       throw new Error(json.message ?? "Login failed");
     }
-    const json = await res.json();
-    setUser(json.data.user);
+    // Fetch canonical user shape from /api/auth/me so user.userId is always set correctly
+    await refresh();
     router.push("/projects");
   };
 

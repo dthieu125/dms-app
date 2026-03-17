@@ -31,6 +31,7 @@ model User {
   packagesRequested     SubmitPackage[]       @relation("PkgRequestedBy")
   uploadedRequirements  ProjectRequirement[]
   notifications         Notification[]
+  uploadedGeneralDocuments GeneralDocument[]
 
   @@map("users")
 }
@@ -114,6 +115,7 @@ model ProjectLevel {
   panelCount  Int    @default(0) @map("panel_count")
   columnCount Int    @default(0) @map("column_count")
   order       Int    @default(0)
+  pourZone    String? @map("pour_zone")
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
@@ -276,5 +278,21 @@ model ProjectRequirement {
   uploader User    @relation(fields: [uploadedBy], references: [id])
 
   @@map("project_requirements")
+}
+
+// ─────────────────────────────────────────────
+// GENERAL DOCUMENTS (shared, not project-specific)
+// ─────────────────────────────────────────────
+model GeneralDocument {
+  id               Int      @id @default(autoincrement())
+  name             String
+  filePath         String   @map("file_path")
+  originalFilename String   @map("original_filename")
+  uploadedBy       Int      @map("uploaded_by")
+  uploadedAt       DateTime @default(now()) @map("uploaded_at")
+
+  uploader User @relation(fields: [uploadedBy], references: [id])
+
+  @@map("general_documents")
 }
 
