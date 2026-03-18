@@ -106,13 +106,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       await writeFile(destPath, fileBuffer);
 
       // Upsert DrawingSubmission
-      const existing = await prisma.drawingSubmission.findUnique({
+      const existing = await prisma.drawingSubmission.findFirst({
         where: {
-          projectId_drawingName_revision: {
-            projectId,
-            drawingName: fileMeta.drawingName,
-            revision: fileMeta.revision,
-          },
+          projectId,
+          drawingName: fileMeta.drawingName,
+          revision: fileMeta.revision,
         },
       });
 

@@ -125,5 +125,21 @@ export async function POST(req: NextRequest, { params }: Params) {
     },
   });
 
+  // Notify all project admins about the new submission
+  const admins = await prisma.projectMember.findMany({
+    where: { projectId, role: "admin" },
+    select: { userId: true },
+  });
+  if (admins.length > 0) {
+    await prisma.notification.createMany({
+      data: admins.map((a) => ({
+        userId: a.userId,
+        projectId,
+        type: "temp_submit",
+        message: `${record.requestedBy.name} queued "${packageName}" for review (${filesJson.length} file(s))`,
+      })),
+    });
+  }
+
   return created(record);
 }

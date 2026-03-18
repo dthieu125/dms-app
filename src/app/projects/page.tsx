@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, Suspense, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { toast } from "@/components/Toast";
@@ -40,6 +41,11 @@ const IconFileText = () => (
 const IconFolderLg = () => (
   <svg xmlns="http://www.w3.org/2000/svg" className="w-10 h-10 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
     <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+  </svg>
+);
+const IconTrash = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
   </svg>
 );
 
@@ -115,14 +121,26 @@ const ROLE_COLORS: Record<string, string> = {
   viewer: "bg-slate-100 text-slate-600",
 };
 
-function ProjectCard({ project: p }: { project: Project }) {
+function ProjectCard({ project: p, onDelete }: { project: Project; onDelete?: (id: number) => void }) {
+  const router = useRouter();
   return (
-    <Link
-      href={`/projects/${p.id}`}
+    <div
+      onClick={() => router.push(`/projects/${p.id}`)}
       className="group relative flex flex-col bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-blue-200 transition-all duration-200 cursor-pointer overflow-hidden"
     >
       {/* Hover accent line at top */}
       <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-blue-500 to-blue-400 opacity-0 group-hover:opacity-100 transition-opacity duration-200 rounded-t-2xl" />
+
+      {/* Delete button — only for admins */}
+      {p.myRole === "admin" && onDelete && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onDelete(p.id); }}
+          className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 p-1.5 bg-red-50 text-red-400 hover:text-red-600 hover:bg-red-100 rounded-lg transition cursor-pointer z-10"
+          title="Delete project"
+        >
+          <IconTrash />
+        </button>
+      )}
 
       {/* Name + role badge */}
       <div className="flex items-start justify-between gap-2 mb-2">
@@ -162,7 +180,7 @@ function ProjectCard({ project: p }: { project: Project }) {
         </div>
         <span className="text-[11px] text-slate-400">{timeAgo(p.createdAt)}</span>
       </div>
-    </Link>
+    </div>
   );
 }
 
@@ -252,6 +270,14 @@ function ProjectsContent() {
     if (res.ok) setProjects(json.data);
     setLoading(false);
   }, []);
+
+  const deleteProject = useCallback(async (id: number) => {
+    if (!confirm("Delete this project permanently? All drawings and data will be lost.")) return;
+    const res = await fetch(`/api/projects/${id}`, { method: "DELETE" });
+    const json = await res.json();
+    if (res.ok) { toast("Project deleted", "success"); fetchProjects(); }
+    else toast(json.message ?? "Delete failed", "error");
+  }, [fetchProjects]);
 
   useEffect(() => {
     fetchProjects();
@@ -462,7 +488,7 @@ function ProjectsContent() {
             />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {displayed.map((p) => <ProjectCard key={p.id} project={p} />)}
+              {displayed.map((p) => <ProjectCard key={p.id} project={p} onDelete={deleteProject} />)}
             </div>
           )}
         </div>

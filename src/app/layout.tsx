@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
+import { ThemeProvider } from "@/context/ThemeContext";
 import { Navbar } from "@/components/Navbar";
 import { ToastContainer } from "@/components/Toast";
 
@@ -19,12 +20,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${inter.className} antialiased bg-slate-50 min-h-screen`}>
-        <AuthProvider>
-          <Navbar />
-          <main>{children}</main>
-          <ToastContainer />
-        </AuthProvider>
+      <body className={`${inter.className} antialiased bg-slate-50 dark:bg-slate-900 min-h-screen`}>
+        <ThemeProvider>
+          <AuthProvider>
+            <Navbar />
+            <main>{children}</main>
+            <ToastContainer />
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

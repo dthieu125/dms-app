@@ -361,6 +361,27 @@ const IconTabMembers = () => (
     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
   </svg>
 );
+const IconUpload = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+  </svg>
+);
+const IconUndo = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+  </svg>
+);
+const IconUserMinus = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M16 11H22"/><path d="M21 21v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"/><circle cx="12" cy="7" r="4"/>
+  </svg>
+);
+const IconLink = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+  </svg>
+);
 
 // â”€â”€â”€ Inline PDF Diff Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function PDFDiffModal({
@@ -622,9 +643,14 @@ function ExternalTab({ projectId, canEdit }: { projectId: number; canEdit: boole
                             <button
                               onClick={() => fileInputsRef.current[slotKey]?.click()}
                               disabled={isUploading}
-                              className="text-xs text-blue-600 hover:text-blue-700 font-medium px-2 py-1 hover:bg-blue-50 rounded transition disabled:opacity-50"
+                              className="p-1.5 text-blue-600 border border-blue-200 hover:bg-blue-50 rounded-lg transition cursor-pointer disabled:opacity-50"
+                              title="Upload files"
                             >
-                              {isUploading ? "Uploading..." : "+ Upload"}
+                              {isUploading ? (
+                                <div className="w-3.5 h-3.5 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+                              ) : (
+                                <IconUpload />
+                              )}
                             </button>
                           </>
                         )}
@@ -711,12 +737,17 @@ function InternalUploadModal({
   const [status, setStatus] = useState<"IFA" | "IFC">("IFA");
   const [files, setFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
     setFiles((prev) => [...prev, ...Array.from(list)]);
   };
   const removeFile = (idx: number) => setFiles((prev) => prev.filter((_, i) => i !== idx));
+
+  const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(true); };
+  const handleDragLeave = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(false); };
+  const handleDrop = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(false); addFiles(e.dataTransfer.files); };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -789,13 +820,32 @@ function InternalUploadModal({
               </label>
             </div>
             {files.length === 0 ? (
-              <label className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer hover:border-blue-400 hover:bg-blue-50/30 transition">
-                <span className="text-slate-400 text-sm">Click to choose files, or drag & drop</span>
-                <span className="text-xs text-slate-400 mt-1">.pdf, .dwg, .dxf</span>
-                <input type="file" accept=".pdf,.dwg,.dxf" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
-              </label>
+              <div
+                onDragOver={handleDragOver}
+                onDragEnter={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`relative flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-xl transition ${isDragging ? "border-blue-500 bg-blue-50/60" : "border-slate-300 hover:border-blue-400 hover:bg-blue-50/30"}`}
+              >
+                <span className="text-slate-400 text-sm pointer-events-none">{isDragging ? "Drop files here" : "Click to choose files, or drag & drop"}</span>
+                <span className="text-xs text-slate-400 mt-1 pointer-events-none">.pdf, .dwg, .dxf</span>
+                <label className="absolute inset-0 cursor-pointer opacity-0">
+                  <input type="file" accept=".pdf,.dwg,.dxf" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
+                </label>
+              </div>
             ) : (
-              <div className="border border-slate-200 rounded-lg overflow-hidden">
+              <div
+                onDragOver={handleDragOver}
+                onDragEnter={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`border rounded-lg overflow-hidden relative transition ${isDragging ? "border-blue-400 ring-2 ring-blue-200" : "border-slate-200"}`}
+              >
+                {isDragging && (
+                  <div className="absolute inset-0 bg-blue-50/80 flex items-center justify-center z-10 pointer-events-none rounded-lg">
+                    <span className="text-sm font-medium text-blue-600">Drop to add files</span>
+                  </div>
+                )}
                 {files.map((f, i) => (
                   <div key={i} className="flex items-center justify-between px-3 py-2 border-b border-slate-100 last:border-b-0 hover:bg-slate-50">
                     <div className="min-w-0 flex-1">
@@ -953,6 +1003,8 @@ function InternalTab({
   // PDF diff compare modal
   const [diffModal, setDiffModal] = useState<{ urlA: string; urlB: string; labelA: string; labelB: string } | null>(null);
   const [exportDialog, setExportDialog] = useState<{ optionType: string; title: string } | null>(null);
+  const [pendingDeletes, setPendingDeletes] = useState<Set<number>>(new Set());
+  const pendingTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
 
   const fetchAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -968,18 +1020,33 @@ function InternalTab({
     return () => clearInterval(interval);
   }, [fetchAll]);
 
-  const deleteSubmission = async (subId: number) => {
-    if (!confirm("Delete this file? This cannot be undone.")) return;
-    try {
-      const res = await fetch(`/api/projects/${projectId}/submissions/${subId}`, { method: "DELETE" });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message ?? "Delete failed");
-      toast("File deleted", "success");
-      fetchAll();
-    } catch (e: unknown) {
-      toast(e instanceof Error ? e.message : "Error", "error");
-    }
-  };
+  const deleteSubmission = useCallback((subId: number) => {
+    if (pendingTimers.current.has(subId)) return;
+    setPendingDeletes(prev => { const n = new Set(prev); n.add(subId); return n; });
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/projects/${projectId}/submissions/${subId}`, { method: "DELETE" });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message ?? "Delete failed");
+        toast("File deleted", "success");
+        fetchAll();
+      } catch (e: unknown) {
+        toast(e instanceof Error ? e.message : "Error", "error");
+      } finally {
+        setPendingDeletes(prev => { const n = new Set(prev); n.delete(subId); return n; });
+        pendingTimers.current.delete(subId);
+      }
+    }, 5000);
+    pendingTimers.current.set(subId, timer);
+  }, [projectId, fetchAll]);
+
+  const restoreSubmission = useCallback((subId: number) => {
+    const t = pendingTimers.current.get(subId);
+    if (t !== undefined) clearTimeout(t);
+    pendingTimers.current.delete(subId);
+    setPendingDeletes(prev => { const n = new Set(prev); n.delete(subId); return n; });
+    toast("Delete cancelled", "success");
+  }, []);
 
   const deleteFolder = useCallback(async (params: { optionType: string; level?: string; zone?: string; label: string }) => {
     const { optionType, level, zone, label } = params;
@@ -1101,15 +1168,15 @@ function InternalTab({
     const pdfSiblings = allSubs.filter((s) => s.filePath.toLowerCase().endsWith(".pdf") && s.drawingName === sub.drawingName);
     const hasPDFHistory = pdfSiblings.length >= 2;
     return (
-      <div className={`grid grid-cols-[minmax(0,1fr)_48px_56px_minmax(0,130px)_auto] items-center px-3 py-1.5 hover:bg-slate-50 border-b border-slate-100 last:border-b-0 transition text-xs ${isBackup ? "bg-amber-50/30" : ""}`}>
+      <div className={`grid grid-cols-[minmax(0,1fr)_40px_auto] sm:grid-cols-[minmax(0,1fr)_48px_56px_minmax(0,130px)_auto] items-center px-3 py-1.5 border-b border-slate-100 last:border-b-0 transition text-xs ${pendingDeletes.has(sub.id) ? "opacity-50 bg-red-50/30" : "hover:bg-slate-50"} ${isBackup ? "bg-amber-50/30" : ""}`}>
         <span className="font-medium text-slate-700 truncate pr-2" title={fname}>
           {fname}
           {isBackup && <span className="ml-1.5 px-1 py-0.5 bg-amber-100 text-amber-600 rounded font-medium">backup</span>}
           {ext && ext !== fname.split(".").pop()?.toUpperCase() && <span className="ml-1 text-slate-400 font-normal">.{ext.toLowerCase()}</span>}
         </span>
         <span className={`px-1.5 py-0.5 rounded font-medium text-center ${STATUS_COLORS_SHARED[sub.status] ?? ""}`}>{sub.status}</span>
-        <span className="text-slate-500 text-center font-mono">Rev {sub.revision}</span>
-        <span className="text-slate-400 truncate">{sub.submitter.name} · {formatDate(sub.submittedAt)}</span>
+        <span className="hidden sm:block text-slate-500 text-center font-mono">Rev {sub.revision}</span>
+        <span className="hidden sm:block text-slate-400 truncate">{sub.submitter.name} · {formatDate(sub.submittedAt)}</span>
         <div className="flex items-center gap-0.5 justify-end">
           {/* 1. Compare */}
           {hasPDFHistory && (
@@ -1130,15 +1197,46 @@ function InternalTab({
           {/* 4. Download */}
           <a href={url} download
             className="p-1.5 text-slate-500 hover:bg-slate-100 rounded-lg transition inline-flex" title="Download"><IconDownload /></a>
-          {/* 5. Edit */}
+          {/* 5. Share link */}
+          {!isBackup && (
+            <button
+              onClick={async () => {
+                try {
+                  const res = await fetch(`/api/projects/${sub.projectId}/share`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ submissionId: sub.id }),
+                  });
+                  if (!res.ok) { toast("Could not generate share link", "error"); return; }
+                  const j = await res.json();
+                  await navigator.clipboard.writeText(j.data.url);
+                  toast("Share link copied! Valid for 7 days.", "success");
+                } catch {
+                  toast("Could not copy link", "error");
+                }
+              }}
+              className="p-1.5 text-indigo-500 hover:bg-indigo-50 rounded-lg transition" title="Copy share link (no login needed)">
+              <IconLink />
+            </button>
+          )}
+          {/* 6. Edit */}
           {canEdit && !isBackup && (
             <button onClick={() => setRenameSubmission(sub)}
               className="p-1.5 text-slate-500 hover:bg-slate-100 rounded-lg transition" title="Edit"><IconPencil /></button>
           )}
-          {/* 6. Delete */}
+          {/* 7. Delete / Restore */}
           {canEdit && (
-            <button onClick={() => deleteSubmission(sub.id)}
-              className="p-1.5 text-red-400 hover:bg-red-50 hover:text-red-600 rounded-lg transition" title="Delete"><IconTrash /></button>
+            pendingDeletes.has(sub.id) ? (
+              <button onClick={() => restoreSubmission(sub.id)}
+                className="p-1.5 text-emerald-600 bg-emerald-50 rounded-lg animate-undo-fade cursor-pointer" title="Undo delete (5s)">
+                <IconUndo />
+              </button>
+            ) : (
+              <button onClick={() => deleteSubmission(sub.id)}
+                className="p-1.5 text-red-400 hover:bg-red-50 hover:text-red-600 rounded-lg transition cursor-pointer" title="Delete">
+                <IconTrash />
+              </button>
+            )
           )}
         </div>
       </div>
@@ -1147,11 +1245,11 @@ function InternalTab({
 
   // Unified file table header — same columns used everywhere
   const FileTableHeader = () => (
-    <div className="grid grid-cols-[minmax(0,1fr)_48px_56px_minmax(0,130px)_auto] px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wider select-none">
+    <div className="grid grid-cols-[minmax(0,1fr)_40px_auto] sm:grid-cols-[minmax(0,1fr)_48px_56px_minmax(0,130px)_auto] px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wider select-none">
       <span>File Name</span>
       <span className="text-center">Status</span>
-      <span className="text-center">Revision</span>
-      <span>Uploaded by · Date</span>
+      <span className="hidden sm:block text-center">Revision</span>
+      <span className="hidden sm:block">Uploaded by · Date</span>
       <span />
     </div>
   );
@@ -1195,8 +1293,8 @@ function InternalTab({
           </h3>
           {canEdit && (
             <button onClick={(e) => { e.stopPropagation(); setUploadSlot({ optionType, label: title }); }}
-              className="text-xs text-blue-600 border border-blue-200 hover:bg-[#DBEAFE] px-2.5 py-1 rounded-lg transition">
-              Upload
+              className="p-1.5 text-blue-600 border border-blue-200 hover:bg-blue-50 rounded-lg transition cursor-pointer" title="Upload files">
+              <IconUpload />
             </button>
           )}
         </div>
@@ -1241,8 +1339,8 @@ function InternalTab({
             )}
             {canEdit && (
               <button onClick={() => setUploadSlot({ optionType, label: title })}
-                className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2.5 py-1 rounded-lg transition">
-                Upload
+                className="p-1.5 text-blue-600 border border-blue-200 hover:bg-blue-50 rounded-lg transition cursor-pointer" title="Upload files">
+                <IconUpload />
               </button>
             )}
           </div>
@@ -1265,19 +1363,26 @@ function InternalTab({
                       {level}
                       <span className="font-normal text-slate-400 ml-1">({folderFileCount})</span>
                     </span>
-                    {canEdit && (
-                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                        <button onClick={() => setUploadSlot({ optionType, level, label: `${title} ${level}` })}
-                          className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
-                          Upload
-                        </button>
-                        <button onClick={() => deleteFolder({ optionType, level, label: `${title} ${level}` })}
-                          className="text-xs text-red-500 border border-red-200 hover:bg-red-50 px-2 py-0.5 rounded-lg transition"
-                          title="Delete all files in this folder">
-                          Delete
-                        </button>
-                      </div>
-                    )}
+                    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      <a href={`/api/projects/${projectId}/drawings/zip?optionType=${optionType}&level=${encodeURIComponent(level)}&label=${encodeURIComponent(`${title} ${level}`)}`}
+                        download={`${title} ${level}.zip`}
+                        className="p-1.5 text-slate-500 border border-slate-200 hover:bg-slate-50 rounded-lg transition cursor-pointer" title="Download all as ZIP">
+                        <IconDownload />
+                      </a>
+                      {canEdit && (
+                        <>
+                          <button onClick={() => setUploadSlot({ optionType, level, label: `${title} ${level}` })}
+                            className="p-1.5 text-blue-600 border border-blue-200 hover:bg-blue-50 rounded-lg transition cursor-pointer" title="Upload to this folder">
+                            <IconUpload />
+                          </button>
+                          <button onClick={() => deleteFolder({ optionType, level, label: `${title} ${level}` })}
+                            className="p-1.5 text-red-500 border border-red-200 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                            title="Delete all files in this folder">
+                            <IconTrash />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                   {isFolderOpen && (
                     drawingMap.size === 0
@@ -1359,6 +1464,13 @@ function InternalTab({
                       {level}
                       <span className="font-normal text-slate-400 ml-1">({folderFileCount})</span>
                     </span>
+                    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      <a href={`/api/projects/${projectId}/drawings/zip?optionType=marking_plan&level=${encodeURIComponent(level)}&label=${encodeURIComponent(`Marking Plan ${level}`)}`}
+                        download={`Marking Plan ${level}.zip`}
+                        className="p-1.5 text-slate-500 border border-slate-200 hover:bg-slate-50 rounded-lg transition cursor-pointer" title="Download all as ZIP">
+                        <IconDownload />
+                      </a>
+                    </div>
                   </div>
                   {isFolderOpen && (
                     <div className="ml-4">
@@ -1380,13 +1492,13 @@ function InternalTab({
                               {canEdit && (
                                 <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                                   <button onClick={() => setUploadSlot({ optionType: "marking_plan", level, label: `Marking Plan ${level}` })}
-                                    className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
-                                    Upload
+                                    className="p-1.5 text-blue-600 border border-blue-200 hover:bg-blue-50 rounded-lg transition cursor-pointer" title="Upload to this folder">
+                                    <IconUpload />
                                   </button>
                                   <button onClick={() => deleteFolder({ optionType: "marking_plan", level, label: `Marking Plan ${level}` })}
-                                    className="text-xs text-red-500 border border-red-200 hover:bg-red-50 px-2 py-0.5 rounded-lg transition"
+                                    className="p-1.5 text-red-500 border border-red-200 hover:bg-red-50 rounded-lg transition cursor-pointer"
                                     title="Delete all files in this level">
-                                    Delete
+                                    <IconTrash />
                                   </button>
                                 </div>
                               )}
@@ -1473,19 +1585,26 @@ function InternalTab({
                                 {level}
                                 <span className="font-normal text-slate-400 ml-1">({folderCount})</span>
                               </span>
-                              {canEdit && (
-                                <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                                  <button onClick={() => setUploadSlot({ optionType: type, level, label: `${sdLabels[type]} ${level}` })}
-                                    className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
-                                    Upload
-                                  </button>
-                                  <button onClick={() => deleteFolder({ optionType: type, level, label: `${sdLabels[type]} ${level}` })}
-                                    className="text-xs text-red-500 border border-red-200 hover:bg-red-50 px-2 py-0.5 rounded-lg transition"
-                                    title="Delete all files in this level">
-                                    Delete
-                                  </button>
-                                </div>
-                              )}
+                              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                <a href={`/api/projects/${projectId}/drawings/zip?optionType=${type}&level=${encodeURIComponent(level)}&label=${encodeURIComponent(`${sdLabels[type]} ${level}`)}`}
+                                  download={`${sdLabels[type]} ${level}.zip`}
+                                  className="p-1.5 text-slate-500 border border-slate-200 hover:bg-slate-50 rounded-lg transition cursor-pointer" title="Download all as ZIP">
+                                  <IconDownload />
+                                </a>
+                                {canEdit && (
+                                  <>
+                                    <button onClick={() => setUploadSlot({ optionType: type, level, label: `${sdLabels[type]} ${level}` })}
+                                      className="p-1.5 text-blue-600 border border-blue-200 hover:bg-blue-50 rounded-lg transition cursor-pointer" title="Upload to this folder">
+                                      <IconUpload />
+                                    </button>
+                                    <button onClick={() => deleteFolder({ optionType: type, level, label: `${sdLabels[type]} ${level}` })}
+                                      className="p-1.5 text-red-500 border border-red-200 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                                      title="Delete all files in this level">
+                                      <IconTrash />
+                                    </button>
+                                  </>
+                                )}
+                              </div>
                             </div>
                             {isFolderOpen && (() => {
                               // Check for zones in this level
@@ -1524,19 +1643,26 @@ function InternalTab({
                                             {zone}
                                             <span className="font-normal text-slate-400 ml-1">({zoneCount})</span>
                                           </span>
-                                          {canEdit && (
-                                            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                                              <button onClick={() => setUploadSlot({ optionType: type, level, label: `${sdLabels[type]} ${level} — ${zone}` })}
-                                                className="text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg transition">
-                                                Upload
-                                              </button>
-                                              <button onClick={() => deleteFolder({ optionType: type, level, zone, label: `${sdLabels[type]} ${level} — ${zone}` })}
-                                                className="text-xs text-red-500 border border-red-200 hover:bg-red-50 px-2 py-0.5 rounded-lg transition"
-                                                title="Delete all files in this zone">
-                                                Delete
-                                              </button>
-                                            </div>
-                                          )}
+                                          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                            <a href={`/api/projects/${projectId}/drawings/zip?optionType=${type}&level=${encodeURIComponent(level)}&zone=${encodeURIComponent(zone)}&label=${encodeURIComponent(`${sdLabels[type]} ${level} ${zone}`)}`}
+                                              download={`${sdLabels[type]} ${level} ${zone}.zip`}
+                                              className="p-1.5 text-slate-500 border border-slate-200 hover:bg-slate-50 rounded-lg transition cursor-pointer" title="Download all as ZIP">
+                                              <IconDownload />
+                                            </a>
+                                            {canEdit && (
+                                              <>
+                                                <button onClick={() => setUploadSlot({ optionType: type, level, label: `${sdLabels[type]} ${level} — ${zone}` })}
+                                                  className="p-1.5 text-blue-600 border border-blue-200 hover:bg-blue-50 rounded-lg transition cursor-pointer" title="Upload to this zone">
+                                                  <IconUpload />
+                                                </button>
+                                                <button onClick={() => deleteFolder({ optionType: type, level, zone, label: `${sdLabels[type]} ${level} — ${zone}` })}
+                                                  className="p-1.5 text-red-500 border border-red-200 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                                                  title="Delete all files in this zone">
+                                                  <IconTrash />
+                                                </button>
+                                              </>
+                                            )}
+                                          </div>
                                         </div>
                                         {isZoneOpen && (
                                           zoneMap.size === 0
@@ -1707,7 +1833,7 @@ function SubmitTab({
   const [waitList, setWaitList] = useState<TempSubmitRecord[]>([]);
   const [waitListLoading, setWaitListLoading] = useState(false);
   const [expandedPkg, setExpandedPkg] = useState<Set<string>>(new Set());
-  const [showSubmitHistory, setShowSubmitHistory] = useState(false);
+  const [showSubmitHistory, setShowSubmitHistory] = useState(true);
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
   const [previewBlobName, setPreviewBlobName] = useState("");
   const [viewRequestId, setViewRequestId] = useState<number | null>(null);
@@ -1736,7 +1862,9 @@ function SubmitTab({
     const res = await fetch(`/api/projects/${projectId}/submit-history`);
     if (res.ok) {
       const json = await res.json();
-      setSubmitHistory(json.data ?? []);
+      const data: SubmitHistoryRecord[] = json.data ?? [];
+      setSubmitHistory(data);
+      setExpandedPkg(new Set(data.map((p) => String(p.id))));
     }
     setHistoryLoading(false);
   }, [projectId]);
@@ -2650,6 +2778,33 @@ function DashboardTab({
   const [previewUrl, setPreviewUrl]   = useState<string | null>(null);
   const [previewName, setPreviewName] = useState("");
   const [chartMode, setChartMode]     = useState<"both" | "panel" | "column">("both");
+  const [submitPackages, setSubmitPackages] = useState<{ packageName: string; submittedAt: string; status: string }[]>([]);
+
+  // Fetch submit packages for timeline
+  useEffect(() => {
+    fetch(`/api/projects/${project.id}/submit-history`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((j) => { if (j?.data) setSubmitPackages(j.data); })
+      .catch(() => {});
+  }, [project.id]);
+
+  // Build monthly timeline data
+  const timelineData = useMemo(() => {
+    if (submitPackages.length === 0) return [];
+    const byMonth = new Map<string, number>();
+    for (const pkg of submitPackages) {
+      const d = new Date(pkg.submittedAt);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      byMonth.set(key, (byMonth.get(key) ?? 0) + 1);
+    }
+    const entries = [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b));
+    const maxCount = Math.max(1, ...entries.map(([, v]) => v));
+    return entries.map(([key, count]) => {
+      const [year, month] = key.split("-");
+      const label = new Date(Number(year), Number(month) - 1).toLocaleDateString("en-GB", { month: "short", year: "2-digit" });
+      return { key, label, count, pct: Math.round((count / maxCount) * 100) };
+    });
+  }, [submitPackages]);
 
   const panelData  = stats?.byType?.panel  ?? { total: 0, ifc: 0, ifa: 0, submitted: 0 };
   const columnData = stats?.byType?.column ?? { total: 0, ifc: 0, ifa: 0, submitted: 0 };
@@ -2877,7 +3032,32 @@ function DashboardTab({
         </div>
       </div>
 
-      {/* Row 3: Detailed Stats Table */}
+      {/* Row 3: Submit Package Timeline */}
+      {timelineData.length > 0 && (
+        <div className="bg-white border border-blue-200 rounded-2xl shadow-sm overflow-hidden">
+          <div className="h-1.5 bg-gradient-to-r from-orange-500 to-amber-400" />
+          <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-600 uppercase tracking-wide">Submit Packages — Monthly</h3>
+            <span className="text-xs text-slate-400">{submitPackages.length} package{submitPackages.length !== 1 ? "s" : ""} total</span>
+          </div>
+          <div className="px-5 py-4 space-y-2">
+            {timelineData.map(({ key, label, count, pct }) => (
+              <div key={key} className="flex items-center gap-3">
+                <span className="text-xs text-slate-500 w-14 shrink-0 text-right font-mono">{label}</span>
+                <div className="flex-1 bg-slate-100 rounded-full h-5 relative overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-orange-400 to-amber-400 transition-all duration-500"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <span className="text-xs font-semibold text-slate-600 w-6 shrink-0">{count}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Row 4: Detailed Stats Table */}
       {sortedLevels.length > 0 && (
         <div className="bg-white border border-blue-200 rounded-2xl shadow-sm overflow-hidden">
           <div className="h-1.5 bg-gradient-to-r from-blue-600 to-indigo-400" />
@@ -2984,7 +3164,14 @@ function MembersTab({
   onRefresh: () => void;
 }) {
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"editor" | "viewer">("editor");
+  const [role, setRole] = useState<"admin" | "editor" | "viewer">("editor");
+
+  const avatarColor = (name: string) => {
+    const colors = ["bg-blue-500", "bg-purple-500", "bg-green-500", "bg-amber-500", "bg-red-500", "bg-indigo-500", "bg-pink-500", "bg-teal-500"];
+    let hash = 0;
+    for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) & 0xffff;
+    return colors[hash % colors.length];
+  };
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
 
@@ -3047,7 +3234,7 @@ function MembersTab({
           {members.map((m) => (
             <div key={m.userId} className="flex items-center justify-between bg-white border border-slate-200 rounded-xl px-4 py-3">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-sm font-semibold text-slate-600">
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold text-white ${avatarColor(m.user.name)}`}>
                   {m.user.name[0].toUpperCase()}
                 </div>
                 <div>
@@ -3072,9 +3259,10 @@ function MembersTab({
                 </select>
                 <button
                   onClick={() => removeMember(m.user.id)}
-                  className="text-xs text-red-500 hover:text-red-700 px-2 py-1 rounded hover:bg-red-50 transition"
+                  className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                  title="Remove member"
                 >
-                  Remove
+                  <IconUserMinus />
                 </button>
               </div>
             </div>
@@ -3096,9 +3284,10 @@ function MembersTab({
           />
           <select
             value={role}
-            onChange={(e) => setRole(e.target.value as "editor" | "viewer")}
+            onChange={(e) => setRole(e.target.value as "admin" | "editor" | "viewer")}
             className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
           >
+            <option value="admin">Admin</option>
             <option value="editor">Editor</option>
             <option value="viewer">Viewer</option>
           </select>
@@ -3932,7 +4121,7 @@ export default function ProjectDetailPage() {
           </div>
 
           {/* Tabs row */}
-          <div className="flex gap-0">
+          <div className="flex gap-0 overflow-x-auto scrollbar-hide">
             {TABS.map((t) => (
               <button
                 key={t.key}

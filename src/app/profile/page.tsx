@@ -71,6 +71,15 @@ export default function ProfilePage() {
   const [avatar, setAvatar]     = useState("👤");
   const [savedAvatar, setSavedAvatar] = useState("👤");
 
+  // Password change
+  const [pwCurrent, setPwCurrent]   = useState("");
+  const [pwNew, setPwNew]           = useState("");
+  const [pwConfirm, setPwConfirm]   = useState("");
+  const [pwSaving, setPwSaving]     = useState(false);
+  const [pwError, setPwError]       = useState("");
+  const [pwOk, setPwOk]             = useState(false);
+  const [showPwForm, setShowPwForm] = useState(false);
+
   // Load avatar from localStorage
   useEffect(() => {
     const stored = localStorage.getItem("dms_avatar");
@@ -121,6 +130,31 @@ export default function ProfilePage() {
 
   const handleAvatarChange = (key: string) => {
     setAvatar(key);
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwError("");
+    setPwOk(false);
+    if (!pwCurrent || !pwNew || !pwConfirm) { setPwError("All fields are required"); return; }
+    if (pwNew.length < 6) { setPwError("New password must be at least 6 characters"); return; }
+    if (pwNew !== pwConfirm) { setPwError("New passwords do not match"); return; }
+    setPwSaving(true);
+    try {
+      const res = await fetch("/api/auth/profile/password", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: pwCurrent, newPassword: pwNew }),
+      });
+      const j = await res.json();
+      if (!res.ok) { setPwError(j.message ?? "Failed to change password"); return; }
+      setPwOk(true);
+      setPwCurrent(""); setPwNew(""); setPwConfirm("");
+      setShowPwForm(false);
+      setTimeout(() => setPwOk(false), 4000);
+    } finally {
+      setPwSaving(false);
+    }
   };
 
   return (
@@ -245,6 +279,69 @@ export default function ProfilePage() {
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Change Password */}
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+              <button
+                onClick={() => { setShowPwForm((v) => !v); setPwError(""); setPwOk(false); }}
+                className="w-full flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-slate-50 hover:bg-slate-100 transition text-left"
+              >
+                <h3 className="text-sm font-semibold text-slate-600 uppercase tracking-wide">Change Password</h3>
+                <span className="text-xs text-slate-400">{showPwForm ? "▲ Hide" : "▼ Show"}</span>
+              </button>
+              {pwOk && !showPwForm && (
+                <p className="text-xs text-green-600 px-5 py-3">✓ Password changed successfully</p>
+              )}
+              {showPwForm && (
+                <form onSubmit={handleChangePassword} className="px-5 py-4 space-y-3">
+                  <div>
+                    <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide block mb-1">Current Password</label>
+                    <input
+                      type="password"
+                      value={pwCurrent}
+                      onChange={(e) => setPwCurrent(e.target.value)}
+                      autoComplete="current-password"
+                      className="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 transition"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide block mb-1">New Password</label>
+                    <input
+                      type="password"
+                      value={pwNew}
+                      onChange={(e) => setPwNew(e.target.value)}
+                      autoComplete="new-password"
+                      minLength={6}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 transition"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide block mb-1">Confirm New Password</label>
+                    <input
+                      type="password"
+                      value={pwConfirm}
+                      onChange={(e) => setPwConfirm(e.target.value)}
+                      autoComplete="new-password"
+                      className="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50 transition"
+                    />
+                  </div>
+                  {pwError && <p className="text-xs text-red-500">{pwError}</p>}
+                  {pwOk && <p className="text-xs text-green-600">✓ Password changed successfully</p>}
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => { setShowPwForm(false); setPwError(""); setPwCurrent(""); setPwNew(""); setPwConfirm(""); }}
+                      className="text-sm border border-slate-200 text-slate-500 px-3 py-1.5 rounded-lg hover:bg-slate-50 transition"
+                    >Cancel</button>
+                    <button
+                      type="submit"
+                      disabled={pwSaving}
+                      className="text-sm bg-blue-600 text-white px-4 py-1.5 rounded-lg hover:bg-blue-700 disabled:opacity-50 transition"
+                    >{pwSaving ? "Saving…" : "Change Password"}</button>
+                  </div>
+                </form>
+              )}
             </div>
 
             {/* Project Memberships */}

@@ -31,16 +31,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (!sub) return notFound("Submission");
 
   // Check uniqueness: same projectId + new name + same revision
-  const conflict = await prisma.drawingSubmission.findUnique({
+  const conflict = await prisma.drawingSubmission.findFirst({
     where: {
-      projectId_drawingName_revision: {
-        projectId,
-        drawingName: newName,
-        revision: sub.revision,
-      },
+      projectId,
+      drawingName: newName,
+      revision: sub.revision,
+      id: { not: subId },
     },
   });
-  if (conflict && conflict.id !== subId) {
+  if (conflict) {
     return err(`A drawing named "${newName}" with revision ${sub.revision} already exists`, 409);
   }
 

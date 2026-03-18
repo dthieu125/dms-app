@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import { useEffect, useRef, useState, useCallback } from "react";
 
 interface Notification {
@@ -29,11 +30,23 @@ const NOTIF_ICONS: Record<string, string> = {
   member_removed: "👤",
   submit_approved: "✅",
   submit_rejected: "❌",
+  temp_submit: "📤",
 };
+
+function getNotifLink(n: Notification): string | null {
+  if (!n.project) return null;
+  if (n.type === "temp_submit" || n.type === "submit_approved" || n.type === "submit_rejected")
+    return `/projects/${n.project.id}?tab=submit`;
+  if (n.type === "member_added" || n.type === "member_removed")
+    return `/projects/${n.project.id}?tab=members`;
+  return `/projects/${n.project.id}`;
+}
 
 export function Navbar() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
   const [avatar, setAvatar] = useState<string | null>(null);
 
   // Notifications
@@ -121,6 +134,27 @@ export function Navbar() {
       </div>
 
       <div className="flex items-center gap-4">
+        {/* Dark Mode Toggle */}
+        <button
+          onClick={toggleTheme}
+          className="p-1.5 text-slate-300 hover:text-white hover:bg-[#334155] rounded-lg transition"
+          title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        >
+          {theme === "dark" ? (
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+          ) : (
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          )}
+        </button>
+
         {/* Bell Icon */}
         <div className="relative" ref={notifRef}>
           <button
@@ -151,10 +185,16 @@ export function Navbar() {
                 {notifications.length === 0 ? (
                   <p className="text-sm text-slate-400 text-center py-8">No notifications</p>
                 ) : (
-                  notifications.map((n) => (
+                  notifications.map((n) => {
+                    const link = getNotifLink(n);
+                    return (
                     <div
                       key={n.id}
-                      onClick={() => { if (!n.isRead) markOneRead(n.id); }}
+                      onClick={() => {
+                        if (!n.isRead) markOneRead(n.id);
+                        setShowNotifs(false);
+                        if (link) router.push(link);
+                      }}
                       className={`px-4 py-3 cursor-pointer hover:bg-slate-50 transition ${n.isRead ? "" : "bg-blue-50"}`}
                     >
                       <div className="flex items-start gap-2.5">
@@ -171,7 +211,8 @@ export function Navbar() {
                         {!n.isRead && <div className="w-2 h-2 bg-blue-500 rounded-full shrink-0 mt-1" />}
                       </div>
                     </div>
-                  ))
+                  );
+                  })
                 )}
               </div>
             </div>
