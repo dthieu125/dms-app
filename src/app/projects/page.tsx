@@ -135,7 +135,7 @@ function ProjectCard({ project: p, onDelete }: { project: Project; onDelete?: (i
       {p.myRole === "admin" && onDelete && (
         <button
           onClick={(e) => { e.stopPropagation(); onDelete(p.id); }}
-          className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 p-1.5 bg-red-50 text-red-400 hover:text-red-600 hover:bg-red-100 rounded-lg transition cursor-pointer z-10"
+          className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 p-1.5 bg-red-50 text-red-400 hover:text-red-600 hover:bg-red-100 rounded-lg transition cursor-pointer z-10"
           title="Delete project"
         >
           <IconTrash />
@@ -147,7 +147,7 @@ function ProjectCard({ project: p, onDelete }: { project: Project; onDelete?: (i
         <h2 className="font-semibold text-slate-800 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2 flex-1 text-[15px]">
           {p.name}
         </h2>
-        <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 mt-0.5 ${ROLE_COLORS[p.myRole] ?? "bg-slate-100 text-slate-600"}`}>
+        <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 mt-4 ${ROLE_COLORS[p.myRole] ?? "bg-slate-100 text-slate-600"}`}>
           {p.myRole}
         </span>
       </div>
@@ -391,9 +391,10 @@ function ProjectsContent() {
               </div>
               <button
                 onClick={() => { resetForm(); setShowCreate(true); }}
-                className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition shadow-sm whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition shadow-sm whitespace-nowrap cursor-pointer"
               >
-                + New Project
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                New Project
               </button>
             </div>
           </div>

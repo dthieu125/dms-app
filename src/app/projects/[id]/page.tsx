@@ -382,6 +382,21 @@ const IconLink = () => (
     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
   </svg>
 );
+const IconPlus = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+  </svg>
+);
+const IconSend = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+  </svg>
+);
+const IconChevronUp = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="18 15 12 9 6 15"/>
+  </svg>
+);
 
 // â”€â”€â”€ Inline PDF Diff Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function PDFDiffModal({
@@ -483,7 +498,8 @@ function PDFDiffModal({
           </div>
         )}
         <button onClick={() => runCompare(page, sensitivity)} disabled={diffStatus === "loading"}
-          className="text-xs bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white px-3 py-1.5 rounded-lg transition">
+          className="inline-flex items-center gap-1.5 text-xs bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white px-3 py-1.5 rounded-lg transition cursor-pointer">
+          <IconCompare />
           {diffStatus === "loading" ? "Comparing..." : "Re-compare"}
         </button>
         {diffStatus === "done" && (
@@ -814,8 +830,8 @@ function InternalUploadModal({
           <div>
             <div className="text-sm font-medium text-slate-700 mb-2 flex items-center justify-between">
               <span>Files (PDF / DWG / DXF) <span className="text-red-500">*</span></span>
-              <label className="cursor-pointer text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2.5 py-1 rounded-lg transition">
-                + Add files
+              <label className="cursor-pointer inline-flex items-center gap-1.5 text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 px-2.5 py-1 rounded-lg transition">
+                <IconPlus /><span>Add Files</span>
                 <input type="file" accept=".pdf,.dwg,.dxf" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
               </label>
             </div>
@@ -1864,7 +1880,7 @@ function SubmitTab({
       const json = await res.json();
       const data: SubmitHistoryRecord[] = json.data ?? [];
       setSubmitHistory(data);
-      setExpandedPkg(new Set(data.map((p) => String(p.id))));
+      setExpandedPkg(new Set());
     }
     setHistoryLoading(false);
   }, [projectId]);
@@ -2085,8 +2101,9 @@ function SubmitTab({
       <div className="flex items-center justify-between mb-5">
         <h2 className="text-lg font-semibold text-slate-800">Submit Drawings</h2>
         <button onClick={() => setItems((prev) => [...prev, mkItem()])}
-          className="text-sm text-blue-600 hover:text-blue-700 font-medium border border-blue-200 hover:border-blue-400 px-3 py-1.5 rounded-lg transition">
-          + Add Row
+          className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-700 font-medium border border-blue-200 hover:border-blue-400 px-3 py-1.5 rounded-lg transition cursor-pointer"
+          title="Add Row">
+          <IconPlus /><span>Add Row</span>
         </button>
       </div>
       <div className="space-y-3">
@@ -2207,13 +2224,15 @@ function SubmitTab({
       {/* Action buttons */}
       <div className="mt-4 flex flex-wrap justify-end gap-3">
         <button onClick={tempSubmit} disabled={submitting}
-          className="px-5 py-2.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold text-sm rounded-xl transition">
-          {submitting ? "Processing..." : `Temporary Submit (${items.reduce((s, it) => s + it.files.length, 0)} file(s))`}
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold text-sm rounded-xl transition cursor-pointer">
+          <IconUpload />
+          {submitting ? "Processing..." : `Queue Submit (${items.reduce((s, it) => s + it.files.length, 0)} file(s))`}
         </button>
         {isAdmin && (
           <button onClick={submitAll} disabled={submitting}
-            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-sm rounded-xl transition">
-            {submitting ? "Submitting..." : `Submit ${items.reduce((s, it) => s + it.files.length, 0) || "All"} File(s)`}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-sm rounded-xl transition cursor-pointer">
+            <IconSend />
+            {submitting ? "Submitting..." : `Submit All (${items.reduce((s, it) => s + it.files.length, 0) || 0} file(s))`}
           </button>
         )}
       </div>
@@ -2233,10 +2252,10 @@ function SubmitTab({
             )}
           </h3>
           <button
-            className="text-xs text-slate-400 hover:text-slate-600 border border-slate-200 hover:bg-slate-50 px-2.5 py-1 rounded-lg transition select-none"
+            className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600 border border-slate-200 hover:bg-slate-50 px-2.5 py-1 rounded-lg transition select-none cursor-pointer"
             title={showSubmitHistory ? "Collapse" : "Expand"}
           >
-            {showSubmitHistory ? "▲ Collapse" : "▼ Expand"}
+            {showSubmitHistory ? <><IconChevronUp /><span>Collapse</span></> : <><IconChevronDown /><span>Expand</span></>}
           </button>
         </div>
         {showSubmitHistory && (
@@ -2272,8 +2291,9 @@ function SubmitTab({
                     </div>
                     <div className="flex items-center gap-2 shrink-0 ml-3">
                       <button onClick={() => setExpandedPkg((prev) => { const n = new Set(prev); n.has(String(entry.id)) ? n.delete(String(entry.id)) : n.add(String(entry.id)); return n; })}
-                        className="text-xs text-slate-500 hover:text-slate-700 border border-slate-200 hover:bg-slate-50 px-2 py-1 rounded-lg transition">
-                        {isExpanded ? "Hide" : "Details"}
+                        className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 border border-slate-200 hover:bg-slate-50 px-2 py-1 rounded-lg transition cursor-pointer"
+                        title={isExpanded ? "Hide details" : "Show details"}>
+                        {isExpanded ? <><IconChevronUp /><span>Hide</span></> : <><IconChevronDown /><span>Details</span></>}
                       </button>
                       {downloadUrl && (
                         <a href={downloadUrl} download={entry.packageName + ".zip"}
@@ -3296,7 +3316,7 @@ function MembersTab({
             disabled={adding}
             className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
           >
-            {adding ? "Adding..." : "Add"}
+            {adding ? "Adding..." : <span className="inline-flex items-center gap-1.5"><IconPlus /><span>Add</span></span>}
           </button>
         </form>
       </div>
@@ -3659,9 +3679,9 @@ function ProjectInfoTab({
               <button
                 type="submit"
                 disabled={adding || !addName.trim()}
-                className="px-3 py-1.5 text-sm font-medium bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
               >
-                {adding ? "Adding…" : "Add Level"}
+                {adding ? "Adding…" : <><IconPlus /><span>Add Level</span></>}
               </button>
             </div>
           </form>
