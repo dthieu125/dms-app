@@ -58,12 +58,17 @@ export async function POST(req: Request) {
           </div>
         `,
       });
-    } else {
-      // Dev mode: print reset link to server console
-      console.log(`[DMS] Password reset link for ${user.email}: ${resetUrl}`);
-    }
 
-    return ok({ message: "If that email exists, a reset link has been sent." });
+      return ok({ message: "If that email exists, a reset link has been sent." });
+    } else {
+      // No SMTP configured — dev mode: return the link directly so it can be shown in the UI
+      console.log(`[DMS] Password reset link for ${user.email}: ${resetUrl}`);
+      return ok({
+        message: "If that email exists, a reset link has been sent.",
+        // Only returned when SMTP is not configured (dev mode)
+        devResetUrl: process.env.NODE_ENV !== "production" ? resetUrl : undefined,
+      });
+    }
   } catch (err_) {
     console.error("forgot-password error:", err_);
     return err("Internal server error", 500);

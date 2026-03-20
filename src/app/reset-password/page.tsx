@@ -108,8 +108,7 @@ export default function ResetPasswordPage() {
         {/* Logo */}
         <div className="flex items-center gap-3 mb-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/app_ico.svg" alt="DMS" className="h-8 w-auto" />
-          <span className="text-lg font-bold text-slate-800 tracking-tight">DMS</span>
+          <img src="/app_ico.svg" alt="DMS" className="h-20 w-auto" />
         </div>
 
         <h1 className="text-xl font-bold text-slate-800 mb-1">Set new password</h1>

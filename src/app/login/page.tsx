@@ -30,18 +30,17 @@ export default function LoginPage() {
         {/* DMS Logo */}
         <div className="flex items-center gap-3 mb-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/app_ico.svg" alt="DMS" className="h-8 w-auto" />
-          <span className="text-lg font-bold text-slate-800 tracking-tight">DMS</span>
+          <img src="/app_ico.svg" alt="DMS" className="h-20 w-auto" />
         </div>
-
-        <h1 className="text-2xl font-bold text-slate-800 mb-1">Sign in</h1>
-        <p className="text-slate-500 text-sm mb-6">
-          Don't have an account?{" "}
-          <Link href="/register" className="text-blue-600 hover:underline">
-            Register
-          </Link>
-        </p>
-
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-slate-800 mb-1">Sign in</h1>
+          <p className="text-slate-500 text-sm mb-6">
+            Don't have an account?{" "}
+            <Link href="/register" className="text-blue-600 hover:underline">
+              Register
+            </Link>
+          </p>
+        </div>
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-4">
             {error}

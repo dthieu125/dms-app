@@ -126,7 +126,7 @@ export function Navbar() {
       <div className="flex items-center gap-5">
         <Link href="/projects" className="flex items-center shrink-0" title="DMS — Document Management System">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/app_ico.svg" alt="DMS" className="h-7 w-auto" style={{ filter: "brightness(0) invert(1)" }} />
+          <img src="/app_ico.svg" alt="DMS" className="h-8 w-auto" style={{ filter: "brightness(0) invert(1)" }} />
         </Link>
         {navLink("/projects", "Projects")}
         {navLink("/customers", "Customers")}
